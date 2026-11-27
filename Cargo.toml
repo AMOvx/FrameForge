@@ -3,6 +3,7 @@ name = "FrameForge"
 version = "3.0.0"
 edition = "2021"
 authors = ["AMOx"]
+license = "MIT"
 description = "FrameForge: gaming performance, debloat and laptop fan control for Windows"
 
 [[bin]]

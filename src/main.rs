@@ -514,7 +514,7 @@ fn handle(app: &Arc<App>, px: &Proxy, msg: &Value) -> Result<Value, String> {
             let what = msg["what"].as_str().unwrap_or("");
             match what {
                 "logs" => open_external(&util::logs_dir().to_string_lossy()),
-                "github" => open_external("https://github.com/AMOx/FrameForge"),
+                "github" => open_external("https://github.com/AMOvx/FrameForge"),
                 "restore" => open_external("rstrui.exe"),
                 "throttlestop" => open_external("https://www.techpowerup.com/download/techpowerup-throttlestop/"),
                 "afterburner" => open_external("https://www.msi.com/Landing/afterburner/graphics-cards"),

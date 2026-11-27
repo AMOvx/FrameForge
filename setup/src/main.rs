@@ -130,7 +130,7 @@ fn install() -> Result<(), String> {
     let _ = key.set_value("InstallLocation", &dir.to_string_lossy().to_string());
     let _ = key.set_value("DisplayIcon", &format!("{},0", exe.display()));
     let _ = key.set_value("UninstallString", &format!("\"{}\" /uninstall", uninst.display()));
-    let _ = key.set_value("URLInfoAbout", &"https://github.com/AMOx/FrameForge");
+    let _ = key.set_value("URLInfoAbout", &"https://github.com/AMOvx/FrameForge");
     let _ = key.set_value("EstimatedSize", &size_kb);
     let _ = key.set_value("NoModify", &1u32);
     let _ = key.set_value("NoRepair", &1u32);
