@@ -6,7 +6,7 @@ fn main() {
     println!("cargo:rerun-if-changed=setup.rc");
     println!("cargo:rerun-if-changed=../assets/icon.ico");
     println!("cargo:rerun-if-changed=../app.manifest");
-    println!("cargo:rerun-if-changed=../dist/RazerController.exe");
+    println!("cargo:rerun-if-changed=../target/release/FrameForge.exe");
 
     let out_dir = PathBuf::from(env::var("OUT_DIR").unwrap());
     let res_obj = out_dir.join("setup_res.o");
@@ -17,5 +17,5 @@ fn main() {
         .status()
         .expect("Failed to run windres");
     assert!(status.success(), "windres failed");
-    println!("cargo:rustc-link-arg={}", res_obj.display());
+    println!("cargo:rustc-link-arg-bins={}", res_obj.display());
 }

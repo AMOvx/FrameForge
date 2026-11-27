@@ -1,6 +1,6 @@
 [package]
-name = "RazerController_Setup"
-version = "2.0.0"
+name = "FrameForge_Setup"
+version = "3.0.0"
 edition = "2021"
 authors = ["AMOx"]
 

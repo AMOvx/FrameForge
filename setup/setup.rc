@@ -2,8 +2,8 @@
 1 24 "../app.manifest"
 
 1 VERSIONINFO
-FILEVERSION 2,0,0,0
-PRODUCTVERSION 2,0,0,0
+FILEVERSION 3,0,0,0
+PRODUCTVERSION 3,0,0,0
 FILEFLAGSMASK 0x3fL
 FILEFLAGS 0x0L
 FILEOS 0x40004L
@@ -15,13 +15,13 @@ BEGIN
     BLOCK "040904b0"
     BEGIN
       VALUE "CompanyName", "AMOx\0"
-      VALUE "FileDescription", "Razer Controller v2.0 Setup Installer\0"
-      VALUE "FileVersion", "2.0.0.0\0"
-      VALUE "InternalName", "RazerController_Setup\0"
-      VALUE "LegalCopyright", "Copyright (C) AMOx\0"
-      VALUE "OriginalFilename", "RazerController_Setup.exe\0"
-      VALUE "ProductName", "Razer Controller Setup\0"
-      VALUE "ProductVersion", "2.0.0.0\0"
+      VALUE "FileDescription", "FrameForge Setup\0"
+      VALUE "FileVersion", "3.0.0.0\0"
+      VALUE "InternalName", "FrameForge_Setup\0"
+      VALUE "LegalCopyright", "Copyright (C) 2026 AMOx\0"
+      VALUE "OriginalFilename", "FrameForge_Setup.exe\0"
+      VALUE "ProductName", "FrameForge\0"
+      VALUE "ProductVersion", "3.0.0.0\0"
     END
   END
   BLOCK "VarFileInfo"

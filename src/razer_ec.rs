@@ -1,3 +1,9 @@
+//! Razer Blade embedded-controller access over the laptop's HID feature-report
+//! interface (vendor 0x1532). Protocol per the open-source razer-laptop-control
+//! and razer-ctl projects: 90-byte reports, class 0x0D = fans/performance.
+//!
+//! Blades have TWO fan zones (0x01 and 0x02); every fan/mode command is sent to both.
+
 use libloading::Library;
 use serde::Serialize;
 use std::ffi::c_void;
@@ -6,28 +12,75 @@ use std::sync::Mutex;
 use std::thread;
 use std::time::Duration;
 
+pub const MODE_BALANCED: u8 = 0;
+pub const MODE_GAMING: u8 = 1;
+pub const MODE_CREATOR: u8 = 2;
+pub const MODE_CUSTOM: u8 = 4;
+
 #[derive(Debug, Clone, Serialize)]
-pub struct RazerEcStatus {
-    pub connected: bool,
-    pub power_mode_code: u8,
-    pub power_mode_name: String,
-    pub is_manual_fan: bool,
-    pub fan_rpm: u32,
+pub struct ModelInfo {
+    pub pid: u16,
+    pub name: String,
+    pub min_rpm: u32,
+    pub max_rpm: u32,
+    pub creator_mode: bool,
+    /// Highest CPU boost level the EC accepts (2 = High, 3 = Boost).
+    pub max_cpu_boost: u8,
 }
+
+fn model_for(pid: u16) -> ModelInfo {
+    let (name, min, max, creator, cpu_boost) = match pid {
+        0x0245 => ("Razer Blade 15 Advanced (Mid-2019)", 2200, 5300, true, 2),
+        0x023A => ("Razer Blade 15 Advanced (2019)", 2200, 5300, false, 2),
+        0x0233 | 0x0240 => ("Razer Blade 15 (2018/2019 Base)", 2200, 5300, false, 2),
+        0x0253 => ("Razer Blade 15 Advanced (2020)", 2200, 5300, true, 3),
+        0x0255 => ("Razer Blade 15 Base (2020)", 2200, 5300, false, 2),
+        0x026D => ("Razer Blade 15 Advanced (Early 2021)", 2200, 5300, true, 3),
+        0x029D => ("Razer Blade 14 (2023)", 2000, 5000, false, 3),
+        0x029F => ("Razer Blade 16 (2023)", 2000, 5000, false, 3),
+        _ => ("Razer Blade (unrecognised model)", 2200, 5000, false, 2),
+    };
+    ModelInfo { pid, name: name.into(), min_rpm: min, max_rpm: max, creator_mode: creator, max_cpu_boost: cpu_boost }
+}
+
+#[derive(Debug, Clone, Serialize, Default)]
+pub struct EcStatus {
+    pub connected: bool,
+    pub power_mode: u8,
+    pub power_mode_name: String,
+    pub fan_manual: bool,
+    pub fan1_rpm: u32,
+    pub fan2_rpm: u32,
+    pub cpu_boost: Option<u8>,
+    pub gpu_boost: Option<u8>,
+}
+
+pub fn mode_name(code: u8) -> String {
+    match code {
+        MODE_BALANCED => "Balanced".into(),
+        MODE_GAMING => "Gaming".into(),
+        MODE_CREATOR => "Creator".into(),
+        MODE_CUSTOM => "Custom".into(),
+        5 => "Silent".into(),
+        c => format!("Mode 0x{c:02X}"),
+    }
+}
+
+// ------------------------------------------------------------- Win32 bits --
 
 #[repr(C)]
 #[derive(Clone, Copy)]
 struct Guid {
-    data1: u32,
-    data2: u16,
-    data3: u16,
-    data4: [u8; 8],
+    d1: u32,
+    d2: u16,
+    d3: u16,
+    d4: [u8; 8],
 }
 
 #[repr(C)]
 struct SpDeviceInterfaceData {
     cb_size: u32,
-    interface_class_guid: Guid,
+    class_guid: Guid,
     flags: u32,
     reserved: usize,
 }
@@ -42,265 +95,379 @@ struct SpDeviceInterfaceDetailDataW {
 struct HidpCaps {
     usage: u16,
     usage_page: u16,
-    input_report_byte_length: u16,
-    output_report_byte_length: u16,
-    feature_report_byte_length: u16,
+    input_len: u16,
+    output_len: u16,
+    feature_len: u16,
     reserved: [u16; 17],
-    number_link_collection_nodes: u16,
-    number_input_button_caps: u16,
-    number_input_value_caps: u16,
-    number_input_data_indices: u16,
-    number_output_button_caps: u16,
-    number_output_value_caps: u16,
-    number_output_data_indices: u16,
-    number_feature_button_caps: u16,
-    number_feature_value_caps: u16,
-    number_feature_data_indices: u16,
+    rest: [u16; 10],
 }
 
-const GUID_DEVINTERFACE_HID: Guid = Guid {
-    data1: 0x4D1E55B2,
-    data2: 0xF16F,
-    data3: 0x11CF,
-    data4: [0x88, 0xCB, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30],
-};
+const GUID_DEVINTERFACE_HID: Guid =
+    Guid { d1: 0x4D1E55B2, d2: 0xF16F, d3: 0x11CF, d4: [0x88, 0xCB, 0x00, 0x11, 0x11, 0x00, 0x00, 0x30] };
+const INVALID: isize = -1;
 
-const INVALID_HANDLE: isize = -1;
+type FnCreateFileW = unsafe extern "system" fn(*const u16, u32, u32, *const c_void, u32, u32, isize) -> isize;
+type FnCloseHandle = unsafe extern "system" fn(isize) -> i32;
+type FnFeature = unsafe extern "system" fn(isize, *mut u8, u32) -> i32;
 
-pub struct RazerEcController {
-    lock: Mutex<Option<Vec<u16>>>,
+struct Api {
+    _k32: Library,
+    _hid: Library,
+    create_file: FnCreateFileW,
+    close: FnCloseHandle,
+    set_feature: FnFeature,
+    get_feature: FnFeature,
 }
 
-impl RazerEcController {
-    pub fn new() -> Self {
-        Self {
-            lock: Mutex::new(None),
+impl Api {
+    fn load() -> Option<Self> {
+        unsafe {
+            let k32 = Library::new("kernel32.dll").ok()?;
+            let hid = Library::new("hid.dll").ok()?;
+            Some(Self {
+                create_file: *k32.get(b"CreateFileW\0").ok()?,
+                close: *k32.get(b"CloseHandle\0").ok()?,
+                set_feature: *hid.get(b"HidD_SetFeature\0").ok()?,
+                get_feature: *hid.get(b"HidD_GetFeature\0").ok()?,
+                _k32: k32,
+                _hid: hid,
+            })
         }
     }
+}
 
-    fn find_device_path_w() -> Option<Vec<u16>> {
-        unsafe {
-            let setupapi = Library::new("setupapi.dll").ok()?;
-            let kernel32 = Library::new("kernel32.dll").ok()?;
-            let hid = Library::new("hid.dll").ok()?;
+struct Device {
+    path: Vec<u16>,
+    handle: isize,
+}
 
-            type FnGetClassDevs = unsafe extern "system" fn(*const Guid, *const c_void, *const c_void, u32) -> isize;
-            type FnEnumIf = unsafe extern "system" fn(isize, *const c_void, *const Guid, u32, *mut SpDeviceInterfaceData) -> i32;
-            type FnGetDetail = unsafe extern "system" fn(isize, *const SpDeviceInterfaceData, *mut SpDeviceInterfaceDetailDataW, u32, *mut u32, *const c_void) -> i32;
-            type FnDestroy = unsafe extern "system" fn(isize) -> i32;
-            type FnCreateFileW = unsafe extern "system" fn(*const u16, u32, u32, *const c_void, u32, u32, isize) -> isize;
-            type FnCloseHandle = unsafe extern "system" fn(isize) -> i32;
-            type FnGetPreparsed = unsafe extern "system" fn(isize, *mut *mut c_void) -> i32;
-            type FnFreePreparsed = unsafe extern "system" fn(*mut c_void) -> i32;
-            type FnGetCaps = unsafe extern "system" fn(*mut c_void, *mut HidpCaps) -> i32;
+pub struct RazerEc {
+    api: Option<Api>,
+    dev: Mutex<Option<Device>>,
+    model: Mutex<Option<ModelInfo>>,
+}
 
-            let get_class_devs: libloading::Symbol<FnGetClassDevs> = setupapi.get(b"SetupDiGetClassDevsW\0").ok()?;
-            let enum_if: libloading::Symbol<FnEnumIf> = setupapi.get(b"SetupDiEnumDeviceInterfaces\0").ok()?;
-            let get_detail: libloading::Symbol<FnGetDetail> = setupapi.get(b"SetupDiGetDeviceInterfaceDetailW\0").ok()?;
-            let destroy_list: libloading::Symbol<FnDestroy> = setupapi.get(b"SetupDiDestroyDeviceInfoList\0").ok()?;
-            let create_file: libloading::Symbol<FnCreateFileW> = kernel32.get(b"CreateFileW\0").ok()?;
-            let close_handle: libloading::Symbol<FnCloseHandle> = kernel32.get(b"CloseHandle\0").ok()?;
-            let get_preparsed: libloading::Symbol<FnGetPreparsed> = hid.get(b"HidD_GetPreparsedData\0").ok()?;
-            let free_preparsed: libloading::Symbol<FnFreePreparsed> = hid.get(b"HidD_FreePreparsedData\0").ok()?;
-            let get_caps: libloading::Symbol<FnGetCaps> = hid.get(b"HidP_GetCaps\0").ok()?;
+unsafe impl Send for RazerEc {}
+unsafe impl Sync for RazerEc {}
 
-            let set = get_class_devs(&GUID_DEVINTERFACE_HID, ptr::null(), ptr::null(), 0x12);
-            if set == 0 || set == INVALID_HANDLE {
-                return None;
-            }
+fn find_device() -> Option<(Vec<u16>, u16)> {
+    unsafe {
+        let setupapi = Library::new("setupapi.dll").ok()?;
+        let k32 = Library::new("kernel32.dll").ok()?;
+        let hid = Library::new("hid.dll").ok()?;
+        type FnGetClassDevs = unsafe extern "system" fn(*const Guid, *const c_void, *const c_void, u32) -> isize;
+        type FnEnumIf = unsafe extern "system" fn(isize, *const c_void, *const Guid, u32, *mut SpDeviceInterfaceData) -> i32;
+        type FnDetail = unsafe extern "system" fn(isize, *const SpDeviceInterfaceData, *mut SpDeviceInterfaceDetailDataW, u32, *mut u32, *const c_void) -> i32;
+        type FnDestroy = unsafe extern "system" fn(isize) -> i32;
+        type FnPreparsed = unsafe extern "system" fn(isize, *mut *mut c_void) -> i32;
+        type FnFree = unsafe extern "system" fn(*mut c_void) -> i32;
+        type FnCaps = unsafe extern "system" fn(*mut c_void, *mut HidpCaps) -> i32;
 
-            let mut found: Option<Vec<u16>> = None;
-            let mut idx = 0u32;
-            loop {
-                let mut if_data = SpDeviceInterfaceData {
-                    cb_size: std::mem::size_of::<SpDeviceInterfaceData>() as u32,
-                    interface_class_guid: GUID_DEVINTERFACE_HID,
-                    flags: 0,
-                    reserved: 0,
-                };
-                if enum_if(set, ptr::null(), &GUID_DEVINTERFACE_HID, idx, &mut if_data) == 0 {
-                    break;
-                }
-                idx += 1;
+        let get_class_devs: FnGetClassDevs = *setupapi.get(b"SetupDiGetClassDevsW\0").ok()?;
+        let enum_if: FnEnumIf = *setupapi.get(b"SetupDiEnumDeviceInterfaces\0").ok()?;
+        let detail_fn: FnDetail = *setupapi.get(b"SetupDiGetDeviceInterfaceDetailW\0").ok()?;
+        let destroy: FnDestroy = *setupapi.get(b"SetupDiDestroyDeviceInfoList\0").ok()?;
+        let create_file: FnCreateFileW = *k32.get(b"CreateFileW\0").ok()?;
+        let close: FnCloseHandle = *k32.get(b"CloseHandle\0").ok()?;
+        let preparsed: FnPreparsed = *hid.get(b"HidD_GetPreparsedData\0").ok()?;
+        let free: FnFree = *hid.get(b"HidD_FreePreparsedData\0").ok()?;
+        let caps_fn: FnCaps = *hid.get(b"HidP_GetCaps\0").ok()?;
 
-                let mut detail = SpDeviceInterfaceDetailDataW {
-                    cb_size: 8, // 64-bit Windows SP_DEVICE_INTERFACE_DETAIL_DATA_W cbSize
-                    device_path: [0u16; 512],
-                };
-                let mut req = 0u32;
-                if get_detail(
-                    set,
-                    &if_data,
-                    &mut detail,
-                    std::mem::size_of::<SpDeviceInterfaceDetailDataW>() as u32,
-                    &mut req,
-                    ptr::null(),
-                ) != 0
-                {
-                    let len = detail.device_path.iter().position(|&c| c == 0).unwrap_or(512);
-                    let path_str = String::from_utf16_lossy(&detail.device_path[..len]).to_lowercase();
-                    if !path_str.contains("vid_1532") {
-                        continue;
-                    }
-
-                    let h = create_file(detail.device_path.as_ptr(), 0, 3, ptr::null(), 3, 0, 0);
-                    if h == INVALID_HANDLE || h == 0 {
-                        continue;
-                    }
-
-                    let mut pp: *mut c_void = ptr::null_mut();
-                    if get_preparsed(h, &mut pp) != 0 && !pp.is_null() {
-                        let mut caps: HidpCaps = std::mem::zeroed();
-                        get_caps(pp, &mut caps);
-                        free_preparsed(pp);
-                        if caps.feature_report_byte_length == 91 {
-                            found = Some(detail.device_path[..=len].to_vec());
-                            close_handle(h);
-                            break;
-                        }
-                    }
-                    close_handle(h);
-                }
-            }
-
-            destroy_list(set);
-            found
+        // DIGCF_PRESENT | DIGCF_DEVICEINTERFACE
+        let set = get_class_devs(&GUID_DEVINTERFACE_HID, ptr::null(), ptr::null(), 0x12);
+        if set == 0 || set == INVALID {
+            return None;
         }
-    }
-
-    fn send_command(&self, cmd_class: u8, cmd_id: u8, args: &[u8]) -> Option<[u8; 91]> {
-        let mut guard = self.lock.lock().ok()?;
-        if guard.is_none() {
-            *guard = Self::find_device_path_w();
-        }
-        let path = guard.as_ref()?;
-
-        unsafe {
-            let kernel32 = Library::new("kernel32.dll").ok()?;
-            let hid = Library::new("hid.dll").ok()?;
-
-            type FnCreateFileW = unsafe extern "system" fn(*const u16, u32, u32, *const c_void, u32, u32, isize) -> isize;
-            type FnCloseHandle = unsafe extern "system" fn(isize) -> i32;
-            type FnFeature = unsafe extern "system" fn(isize, *mut u8, u32) -> i32;
-
-            let create_file: libloading::Symbol<FnCreateFileW> = kernel32.get(b"CreateFileW\0").ok()?;
-            let close_handle: libloading::Symbol<FnCloseHandle> = kernel32.get(b"CloseHandle\0").ok()?;
-            let set_feature: libloading::Symbol<FnFeature> = hid.get(b"HidD_SetFeature\0").ok()?;
-            let get_feature: libloading::Symbol<FnFeature> = hid.get(b"HidD_GetFeature\0").ok()?;
-
-            let h = create_file(path.as_ptr(), 0, 3, ptr::null(), 3, 0, 0);
-            if h == INVALID_HANDLE || h == 0 {
-                *guard = None;
-                return None;
-            }
-
-            let mut buf = [0u8; 91];
-            buf[0] = 0x00;
-            buf[1] = 0x00;
-            buf[2] = 0x1F;
-            buf[6] = args.len() as u8;
-            buf[7] = cmd_class;
-            buf[8] = cmd_id;
-            for (i, &b) in args.iter().enumerate() {
-                if 9 + i < 89 {
-                    buf[9 + i] = b;
-                }
-            }
-            let mut crc = 0u8;
-            for b in &buf[3..=88] {
-                crc ^= *b;
-            }
-            buf[89] = crc;
-
-            let ok_s = set_feature(h, buf.as_mut_ptr(), 91) != 0;
-            thread::sleep(Duration::from_millis(45));
-            let mut resp = [0u8; 91];
-            let ok_g = if ok_s {
-                get_feature(h, resp.as_mut_ptr(), 91) != 0
-            } else {
-                false
+        let mut found = None;
+        let mut idx = 0u32;
+        loop {
+            let mut ifd = SpDeviceInterfaceData {
+                cb_size: std::mem::size_of::<SpDeviceInterfaceData>() as u32,
+                class_guid: GUID_DEVINTERFACE_HID,
+                flags: 0,
+                reserved: 0,
             };
-
-            close_handle(h);
-            if ok_s && ok_g { Some(resp) } else { None }
+            if enum_if(set, ptr::null(), &GUID_DEVINTERFACE_HID, idx, &mut ifd) == 0 {
+                break;
+            }
+            idx += 1;
+            let mut detail = SpDeviceInterfaceDetailDataW { cb_size: 8, device_path: [0; 512] };
+            let mut req = 0u32;
+            if detail_fn(set, &ifd, &mut detail, std::mem::size_of::<SpDeviceInterfaceDetailDataW>() as u32, &mut req, ptr::null()) == 0 {
+                continue;
+            }
+            let len = detail.device_path.iter().position(|&c| c == 0).unwrap_or(511);
+            let s = String::from_utf16_lossy(&detail.device_path[..len]).to_lowercase();
+            if !s.contains("vid_1532") {
+                continue;
+            }
+            let pid = s
+                .find("pid_")
+                .and_then(|i| u16::from_str_radix(&s[i + 4..i + 8], 16).ok())
+                .unwrap_or(0);
+            let h = create_file(detail.device_path.as_ptr(), 0, 3, ptr::null(), 3, 0, 0);
+            if h == INVALID || h == 0 {
+                continue;
+            }
+            let mut pp: *mut c_void = ptr::null_mut();
+            let mut ok = false;
+            if preparsed(h, &mut pp) != 0 && !pp.is_null() {
+                let mut caps: HidpCaps = std::mem::zeroed();
+                caps_fn(pp, &mut caps);
+                free(pp);
+                ok = caps.feature_len == 91;
+            }
+            close(h);
+            if ok {
+                found = Some((detail.device_path[..=len].to_vec(), pid));
+                break;
+            }
         }
+        destroy(set);
+        found
+    }
+}
+
+impl RazerEc {
+    pub fn new() -> Self {
+        let ec = Self { api: Api::load(), dev: Mutex::new(None), model: Mutex::new(None) };
+        let _ = ec.ensure_open();
+        ec
     }
 
-    pub fn get_status(&self) -> RazerEcStatus {
-        let mode_resp = self.send_command(0x0D, 0x82, &[0x00, 0x01, 0x00, 0x00]);
-        let rpm_resp = self.send_command(0x0D, 0x81, &[0x00, 0x01, 0x00]);
+    pub fn model(&self) -> Option<ModelInfo> {
+        self.model.lock().ok().and_then(|m| m.clone())
+    }
 
-        match mode_resp {
-            Some(m) if m[1] == 0x02 => {
-                let code = m[11];
-                let manual = m[12] == 0x01;
-                let rpm = match rpm_resp {
-                    Some(r) if r[1] == 0x02 => (r[11] as u32) * 100,
-                    _ => 0,
-                };
-                let name = match code {
-                    0x00 => "Balanced (Medium)".to_string(),
-                    0x01 => "Gaming (High)".to_string(),
-                    0x02 => "Creator (High)".to_string(),
-                    0x04 => "Custom (Synapse)".to_string(),
-                    _ => format!("Mode 0x{:02X}", code),
-                };
-                RazerEcStatus {
-                    connected: true,
-                    power_mode_code: code,
-                    power_mode_name: name,
-                    is_manual_fan: manual,
-                    fan_rpm: rpm,
+    fn ensure_open(&self) -> bool {
+        let Some(api) = &self.api else { return false };
+        let Ok(mut dev) = self.dev.lock() else { return false };
+        if dev.is_some() {
+            return true;
+        }
+        let Some((path, pid)) = find_device() else { return false };
+        let h = unsafe { (api.create_file)(path.as_ptr(), 0, 3, ptr::null(), 3, 0, 0) };
+        if h == INVALID || h == 0 {
+            return false;
+        }
+        *dev = Some(Device { path, handle: h });
+        if let Ok(mut m) = self.model.lock() {
+            *m = Some(model_for(pid));
+        }
+        true
+    }
+
+    /// Send one command; returns the 80 argument bytes of a successful reply.
+    fn cmd(&self, class: u8, id: u8, args: &[u8]) -> Option<[u8; 80]> {
+        if !self.ensure_open() {
+            return None;
+        }
+        let api = self.api.as_ref()?;
+        let mut guard = self.dev.lock().ok()?;
+        let dev = guard.as_mut()?;
+
+        let mut buf = [0u8; 91]; // [0] = HID report id
+        buf[2] = 0x1F; // transaction id
+        buf[6] = args.len() as u8;
+        buf[7] = class;
+        buf[8] = id;
+        for (i, &b) in args.iter().take(80).enumerate() {
+            buf[9 + i] = b;
+        }
+        let mut crc = 0u8;
+        for b in &buf[3..=88] {
+            crc ^= *b;
+        }
+        buf[89] = crc;
+
+        // The feature-report buffer is shared with every other program talking to
+        // the EC (Synapse polls it constantly for lighting). A read can therefore
+        // return someone else's reply, so only accept one that echoes OUR
+        // transaction id and command, and retry a few times otherwise.
+        let debug = std::env::var_os("FF_EC_DEBUG").is_some();
+        let mut reopened = false;
+        for attempt in 0..10u32 {
+            let ok = unsafe { (api.set_feature)(dev.handle, buf.as_mut_ptr(), 91) } != 0;
+            if ok {
+                // The EC answers within ~1–2 ms; poll quickly so another
+                // program's next command doesn't overwrite our reply first.
+                for poll in 0..6u32 {
+                    thread::sleep(Duration::from_millis(if poll == 0 { 2 } else { 1 }));
+                    let mut resp = [0u8; 91];
+                    if unsafe { (api.get_feature)(dev.handle, resp.as_mut_ptr(), 91) } == 0 {
+                        break;
+                    }
+                    if debug {
+                        eprintln!("EC {:02X}{:02X} try{attempt}.{poll} -> {:02X?}", class, id, &resp[..14]);
+                    }
+                    if resp[2] == 0x1F && resp[7] == class && resp[8] == id {
+                        // resp[1] = status: 0x02 success, 0x01 busy, 0x05 not supported
+                        match resp[1] {
+                            0x02 => {
+                                let mut out = [0u8; 80];
+                                out.copy_from_slice(&resp[9..89]);
+                                return Some(out);
+                            }
+                            0x01 => continue,
+                            _ => return None,
+                        }
+                    } else if resp[2] != 0x1F && resp[7] != 0 {
+                        // Someone else's reply: our command was overwritten, resend.
+                        break;
+                    }
                 }
+                thread::sleep(Duration::from_millis(3 + attempt as u64 * 2));
+                continue;
             }
-            _ => RazerEcStatus {
-                connected: false,
-                power_mode_code: 0,
-                power_mode_name: "Not Detected".to_string(),
-                is_manual_fan: false,
-                fan_rpm: 0,
-            },
+            if !reopened {
+                reopened = true;
+                // Handle went stale (sleep/resume, USB re-enumeration): reopen once.
+                unsafe { (api.close)(dev.handle) };
+                let h = unsafe { (api.create_file)(dev.path.as_ptr(), 0, 3, ptr::null(), 3, 0, 0) };
+                if h == INVALID || h == 0 {
+                    *guard = None;
+                    return None;
+                }
+                dev.handle = h;
+            }
+        }
+        None
+    }
+
+    pub fn status(&self) -> EcStatus {
+        let Some(m) = self.cmd(0x0D, 0x82, &[0x00, 0x01, 0x00, 0x00]) else {
+            return EcStatus { power_mode_name: "Not detected".into(), ..Default::default() };
+        };
+        let rpm = |zone: u8| self.cmd(0x0D, 0x81, &[0x00, zone, 0x00]).map(|r| r[2] as u32 * 100).unwrap_or(0);
+        let mode = m[2];
+        let (cpu_boost, gpu_boost) = if mode == MODE_CUSTOM {
+            (
+                self.cmd(0x0D, 0x87, &[0x00, 0x01, 0x00]).map(|r| r[2]),
+                self.cmd(0x0D, 0x87, &[0x00, 0x02, 0x00]).map(|r| r[2]),
+            )
+        } else {
+            (None, None)
+        };
+        EcStatus {
+            connected: true,
+            power_mode: mode,
+            power_mode_name: mode_name(mode),
+            fan_manual: m[3] == 0x01,
+            fan1_rpm: rpm(0x01),
+            fan2_rpm: rpm(0x02),
+            cpu_boost,
+            gpu_boost,
         }
     }
 
-    pub fn set_manual_fan_rpm(&self, rpm: u32) -> Result<String, String> {
-        let clamped = rpm.clamp(2500, 5300);
-        let rpm_byte = (clamped / 100) as u8;
-        let current = self.get_status();
-        if !current.connected {
-            return Err("Razer Blade EC HID interface not detected.".into());
-        }
-
-        // Preserve Synapse power_mode_code, flip ONLY fan_mode = 0x01 (Manual)
-        let r_mode = self.send_command(0x0D, 0x02, &[0x00, 0x01, current.power_mode_code, 0x01]);
-        let r_fan = self.send_command(0x0D, 0x01, &[0x00, 0x01, rpm_byte]);
-
-        if let (Some(m), Some(f)) = (r_mode, r_fan) {
-            if m[1] == 0x02 && f[1] == 0x02 {
-                return Ok(format!(
-                    "Fan locked to {} RPM (Preserved Synapse: {})",
-                    (rpm_byte as u32) * 100,
-                    current.power_mode_name
-                ));
-            }
-        }
-        Err("EC rejected fan speed command.".into())
+    fn set_mode_both(&self, mode: u8, manual: bool) -> bool {
+        let f = manual as u8;
+        let a = self.cmd(0x0D, 0x02, &[0x00, 0x01, mode, f]).is_some();
+        let b = self.cmd(0x0D, 0x02, &[0x00, 0x02, mode, f]).is_some();
+        a && b
     }
 
-    pub fn set_auto_fan(&self) -> Result<String, String> {
-        let current = self.get_status();
-        if !current.connected {
-            return Err("Razer Blade EC HID interface not detected.".into());
+    fn clamp_rpm(&self, rpm: u32) -> u32 {
+        let (lo, hi) = self.model().map(|m| (m.min_rpm, m.max_rpm)).unwrap_or((2200, 5000));
+        rpm.clamp(lo, hi)
+    }
+
+    /// Lock BOTH fans to `rpm`, keeping the current performance mode.
+    pub fn set_fan_rpm(&self, rpm: u32) -> Result<u32, String> {
+        let st = self.status();
+        if !st.connected {
+            return Err("Razer EC not detected".into());
         }
-        let r_mode = self.send_command(0x0D, 0x02, &[0x00, 0x01, current.power_mode_code, 0x00]);
-        if let Some(m) = r_mode {
-            if m[1] == 0x02 {
-                return Ok(format!(
-                    "Fan restored to AUTO (Preserved Synapse: {})",
-                    current.power_mode_name
-                ));
+        // Manual fan speed is not accepted in Custom mode; fall back to Gaming.
+        let mode = if st.power_mode == MODE_CUSTOM { MODE_GAMING } else { st.power_mode };
+        if !st.fan_manual || mode != st.power_mode {
+            self.set_mode_both(mode, true);
+        }
+        let rpm = self.clamp_rpm(rpm);
+        let v = (rpm / 100) as u8;
+        let a = self.cmd(0x0D, 0x01, &[0x00, 0x01, v]).is_some();
+        let b = self.cmd(0x0D, 0x01, &[0x00, 0x02, v]).is_some();
+        if a && b {
+            Ok(rpm)
+        } else if a || b {
+            Err(format!("Only {} of 2 fans accepted {} RPM", (a as u8) + (b as u8), rpm))
+        } else {
+            Err("EC rejected the fan speed".into())
+        }
+    }
+
+    /// Hand both fans back to the firmware curve.
+    pub fn set_fan_auto(&self) -> Result<(), String> {
+        let st = self.status();
+        if !st.connected {
+            return Err("Razer EC not detected".into());
+        }
+        if self.set_mode_both(st.power_mode, false) {
+            Ok(())
+        } else {
+            Err("EC rejected auto fan mode".into())
+        }
+    }
+
+    pub fn set_power_mode(&self, mode: u8) -> Result<(), String> {
+        let st = self.status();
+        if !st.connected {
+            return Err("Razer EC not detected".into());
+        }
+        if mode == MODE_CREATOR && !self.model().map(|m| m.creator_mode).unwrap_or(false) {
+            return Err("Creator mode is not supported on this model".into());
+        }
+        // Custom mode requires automatic fans.
+        let manual = st.fan_manual && mode != MODE_CUSTOM;
+        if self.set_mode_both(mode, manual) {
+            Ok(())
+        } else {
+            Err(format!("EC rejected {} mode", mode_name(mode)))
+        }
+    }
+
+    /// CPU/GPU boost levels (Custom mode only). 0 Low, 1 Medium, 2 High, 3 Boost.
+    pub fn set_boost(&self, cpu: u8, gpu: u8) -> Result<(u8, u8), String> {
+        let max_cpu = self.model().map(|m| m.max_cpu_boost).unwrap_or(2);
+        let (cpu, gpu) = (cpu.min(max_cpu), gpu.min(2));
+        let st = self.status();
+        if st.power_mode != MODE_CUSTOM || st.fan_manual {
+            self.set_mode_both(MODE_CUSTOM, false);
+        }
+        let a = self.cmd(0x0D, 0x07, &[0x00, 0x01, cpu]).is_some();
+        let b = self.cmd(0x0D, 0x07, &[0x00, 0x02, gpu]).is_some();
+        if a && b {
+            Ok((cpu, gpu))
+        } else {
+            Err("EC rejected the boost levels".into())
+        }
+    }
+
+    pub fn keyboard_brightness(&self) -> Option<u8> {
+        self.cmd(0x03, 0x83, &[0x01, 0x05, 0x00]).map(|r| r[2])
+    }
+
+    pub fn set_keyboard_brightness(&self, v: u8) -> Result<(), String> {
+        self.cmd(0x03, 0x03, &[0x01, 0x05, v]).map(|_| ()).ok_or_else(|| "Not supported".into())
+    }
+
+    pub fn battery_care(&self) -> Option<bool> {
+        self.cmd(0x07, 0x92, &[0x00]).map(|r| r[0] & 0x80 != 0)
+    }
+
+    pub fn set_battery_care(&self, on: bool) -> Result<(), String> {
+        self.cmd(0x07, 0x12, &[if on { 0xD0 } else { 0x50 }])
+            .map(|_| ())
+            .ok_or_else(|| "Battery care is not supported on this model".into())
+    }
+}
+
+impl Drop for RazerEc {
+    fn drop(&mut self) {
+        if let (Some(api), Ok(mut d)) = (&self.api, self.dev.lock()) {
+            if let Some(dev) = d.take() {
+                unsafe { (api.close)(dev.handle) };
             }
         }
-        Err("EC rejected auto fan command.".into())
     }
 }

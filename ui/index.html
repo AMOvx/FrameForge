@@ -3,463 +3,760 @@
 <head>
 <meta charset="UTF-8" />
 <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-<title>Razer Controller — by AMOx</title>
+<title>FrameForge</title>
 <style>
-  :root {
-    --emerald: #39ff5a;
-    --cyan: #28e5ff;
-    --amber: #ffb830;
-    --crimson: #ff3b5c;
-    --text: #eef6ff;
-    --muted: #8ea5bc;
-    --glass-border: rgba(255, 255, 255, 0.14);
-  }
-  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
-  html, body {
-    width: 100%; height: 100%; overflow: hidden;
-    background: #05080d; color: var(--text);
-    font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
-  }
-  #liquidBg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
-  .shell {
-    position: relative; z-index: 2;
-    display: grid; grid-template-rows: auto auto auto 1fr 104px;
-    gap: 10px; height: 100vh; padding: 14px 18px;
-  }
-  .glass {
-    position: relative;
-    background: linear-gradient(135deg, rgba(255,255,255,0.085) 0%, rgba(12,19,29,0.52) 48%, rgba(255,255,255,0.035) 100%);
-    backdrop-filter: blur(26px) saturate(190%) contrast(1.06);
-    border: 1px solid var(--glass-border);
-    border-radius: 16px;
-    box-shadow: 0 14px 40px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.24);
-    overflow: hidden;
-    transition: transform 0.18s cubic-bezier(.2,.8,.2,1), border-color 0.25s ease;
-    transform-style: preserve-3d;
-  }
-  .glass::before {
-    content: ""; position: absolute; inset: 0; pointer-events: none;
-    background: radial-gradient(340px circle at var(--lx, 50%) var(--ly, 50%), rgba(120,255,190,0.15), rgba(40,229,255,0.05) 35%, transparent 70%);
-  }
-  .glass::after {
-    content: ""; position: absolute; top: 0; left: 8%; right: 8%; height: 1px;
-    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
-    pointer-events: none;
-  }
-  .glass:hover { border-color: rgba(57, 255, 90, 0.38); }
+:root {
+  --bg: #15171c; --surface: #1c1f26; --raised: #242832; --line: #2f3440; --line-soft: #252a33;
+  --text: #e8eaef; --muted: #8b92a1; --faint: #646b7a;
+  --ember: #ff7a2f; --ember-ink: #1a0d05; --amber: #f2b33d; --cool: #5aa9e6;
+  --ok: #4cc38a; --danger: #f0565b;
+  --heat: linear-gradient(90deg, #5aa9e6 0%, #7fc0c9 30%, #f2b33d 62%, #ff7a2f 82%, #f0565b 100%);
+  --radius-s: 6px; --radius-m: 10px;
+  --shadow-pop: 0 18px 50px rgba(0,0,0,.45);
+  color-scheme: dark;
+}
+:root[data-theme="light"] {
+  --bg: #f3f4f7; --surface: #ffffff; --raised: #eceef2; --line: #d9dce3; --line-soft: #e6e8ed;
+  --text: #1a1d24; --muted: #5d6474; --faint: #8a90a0;
+  --ember: #e85d12; --ember-ink: #ffffff; --amber: #b7790b; --cool: #2a7fc1;
+  --ok: #1d9a63; --danger: #d23b40; --shadow-pop: 0 18px 50px rgba(20,25,40,.18);
+  color-scheme: light;
+}
+* { box-sizing: border-box; margin: 0; padding: 0; }
+[hidden] { display: none !important; }
+html, body { height: 100%; overflow: hidden; }
+body {
+  background: var(--bg); color: var(--text);
+  font: 14px/1.45 "Segoe UI Variable Text", "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums; -webkit-font-smoothing: antialiased;
+  user-select: none; cursor: default;
+}
+h1, h2, .display { font-family: "Segoe UI Variable Display", "Segoe UI", system-ui, sans-serif; }
+button, input, select { font: inherit; color: inherit; }
+:focus-visible { outline: 2px solid var(--ember); outline-offset: 2px; }
+.app { display: grid; grid-template-columns: 216px 1fr; height: 100vh; }
 
-  .header { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; }
-  .brand { display: flex; align-items: center; gap: 10px; }
-  .orb {
-    width: 12px; height: 12px; border-radius: 50%;
-    background: radial-gradient(circle at 30% 30%, #b8ffc2, var(--emerald));
-    box-shadow: 0 0 16px var(--emerald);
-  }
-  .title { font-size: 18px; font-weight: 800; letter-spacing: 1.1px; }
-  .pill {
-    font-size: 10.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
-    background: rgba(57,255,90,0.14); border: 1px solid rgba(57,255,90,0.45); color: var(--emerald);
-  }
-  .pill-amox { background: rgba(255,255,255,0.09); border-color: rgba(255,255,255,0.28); color: #fff; }
-  .header-right { display: flex; align-items: center; gap: 10px; }
+/* ---------- sidebar */
+nav.side { background: var(--surface); border-right: 1px solid var(--line-soft); display: flex; flex-direction: column; padding: 16px 10px 12px; }
+.brand { display: flex; align-items: center; gap: 10px; padding: 4px 10px 20px; }
+.brand svg { width: 26px; height: 26px; }
+.brand b { font: 600 17px/1 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.2px; }
+.nav-item { display: flex; align-items: center; gap: 12px; width: 100%; padding: 8px 10px; border: 0; background: none; border-radius: var(--radius-s); color: var(--muted); text-align: left; cursor: pointer; position: relative; }
+.nav-item svg { width: 18px; height: 18px; flex: none; stroke: currentColor; fill: none; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.nav-item:hover { background: var(--raised); color: var(--text); }
+.nav-item[aria-current="page"] { background: var(--raised); color: var(--text); }
+.nav-item[aria-current="page"]::before { content: ""; position: absolute; left: 0; top: 9px; bottom: 9px; width: 3px; border-radius: 3px; background: var(--ember); }
+.nav-gap { height: 14px; }
+.side-foot { margin-top: auto; display: grid; gap: 2px; }
+.side-status { font-size: 12px; color: var(--faint); padding: 8px 10px 0; line-height: 1.4; }
 
-  .notice {
-    display: flex; align-items: center; gap: 10px; padding: 9px 14px;
-    background: linear-gradient(120deg, rgba(255,184,48,0.16), rgba(35,22,8,0.58));
-    border-color: rgba(255,184,48,0.46); font-size: 12px; color: #ffebc2;
-  }
-  .notice strong { color: var(--amber); }
+/* ---------- main */
+main { overflow-y: auto; padding: 28px 36px 60px; scroll-behavior: smooth; }
+.page { display: none; max-width: 980px; }
+.page.on { display: block; }
+.page-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 20px; margin-bottom: 22px; }
+.page-head h1 { font-size: 28px; font-weight: 600; letter-spacing: -.4px; line-height: 1.15; }
+.page-head p { color: var(--muted); margin-top: 4px; max-width: 62ch; }
+h2 { font-size: 16px; font-weight: 600; margin: 30px 0 10px; }
+h2:first-child { margin-top: 0; }
+.hint { color: var(--muted); font-size: 13px; max-width: 70ch; }
 
-  .telemetry-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
-  .stat-card { padding: 11px 14px; }
-  .stat-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
-  .stat-val { font-size: 22px; font-weight: 800; margin: 2px 0; }
-  .stat-sub { font-size: 11px; color: var(--muted); line-height: 1.35; }
-  .c-green { color: var(--emerald); } .c-cyan { color: var(--cyan); } .c-amber { color: var(--amber); } .c-red { color: var(--crimson); }
+/* ---------- buttons & inputs */
+.btn { display: inline-flex; align-items: center; gap: 8px; height: 34px; padding: 0 14px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--raised); cursor: pointer; white-space: nowrap; }
+.btn:hover { border-color: var(--faint); }
+.btn.primary { background: var(--ember); border-color: var(--ember); color: var(--ember-ink); font-weight: 600; }
+.btn.primary:hover { filter: brightness(1.08); }
+.btn.danger { color: var(--danger); }
+.btn.quiet { background: none; border-color: transparent; color: var(--muted); }
+.btn.quiet:hover { color: var(--text); background: var(--raised); }
+.btn[disabled] { opacity: .45; pointer-events: none; }
+input[type=text], input[type=number], select { height: 34px; padding: 0 10px; border-radius: var(--radius-s); border: 1px solid var(--line); background: var(--bg); min-width: 0; }
+input[type=number] { width: 90px; }
+input[type=range] { width: 100%; accent-color: var(--ember); }
 
-  .perf-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; min-height: 0; }
-  .card { padding: 15px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
-  .card-head { display: flex; align-items: center; justify-content: space-between; }
-  .card-title { font-size: 13px; font-weight: 800; letter-spacing: 0.7px; }
-  .card-desc { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+.switch { position: relative; width: 40px; height: 22px; flex: none; }
+.switch input { position: absolute; inset: 0; opacity: 0; cursor: pointer; margin: 0; z-index: 1; }
+.switch i { position: absolute; inset: 0; border-radius: 22px; border: 1px solid var(--faint); background: transparent; transition: background .15s, border-color .15s; }
+.switch i::after { content: ""; position: absolute; top: 4px; left: 4px; width: 12px; height: 12px; border-radius: 50%; background: var(--muted); transition: transform .15s, background .15s; }
+.switch input:checked + i { background: var(--ember); border-color: var(--ember); }
+.switch input:checked + i::after { transform: translateX(18px); background: var(--ember-ink); }
+.switch input:focus-visible + i { outline: 2px solid var(--ember); outline-offset: 2px; }
+.switch input:disabled + i { opacity: .4; }
 
-  .turbine-stage {
-    position: relative; height: 170px; border-radius: 12px;
-    background: radial-gradient(circle at 50% 50%, rgba(57,255,90,0.09), rgba(4,8,14,0.72));
-    border: 1px solid rgba(255,255,255,0.10); overflow: hidden;
-  }
-  #fan3dCanvas { width: 100%; height: 100%; display: block; }
-  .turbine-badge {
-    position: absolute; bottom: 8px; left: 10px; right: 10px;
-    display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); pointer-events: none;
-  }
+.seg { display: inline-flex; padding: 3px; gap: 2px; border-radius: 8px; background: var(--bg); border: 1px solid var(--line); }
+.seg button { border: 0; background: none; padding: 5px 14px; border-radius: 6px; cursor: pointer; color: var(--muted); }
+.seg button[aria-pressed="true"] { background: var(--raised); color: var(--text); box-shadow: 0 1px 0 rgba(255,255,255,.04), 0 1px 3px rgba(0,0,0,.3); }
+.seg button:disabled { opacity: .35; cursor: not-allowed; }
 
-  input[type="range"] {
-    -webkit-appearance: none; width: 100%; height: 7px; border-radius: 999px;
-    background: linear-gradient(90deg, rgba(40,229,255,0.3), rgba(57,255,90,0.55));
-    outline: none; border: 1px solid rgba(255,255,255,0.16);
-  }
-  input[type="range"]::-webkit-slider-thumb {
-    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
-    background: radial-gradient(circle at 35% 35%, #ffffff, var(--emerald));
-    box-shadow: 0 0 14px var(--emerald); cursor: pointer; border: 2px solid #061409;
-  }
+/* ---------- settings-style rows */
+.rows { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius-m); }
+.row { display: grid; grid-template-columns: 1fr auto; gap: 6px 24px; align-items: center; padding: 14px 18px; border-top: 1px solid var(--line-soft); }
+.row:first-child { border-top: 0; }
+.row-title { font-weight: 600; display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.row-desc { color: var(--muted); font-size: 13px; max-width: 72ch; margin-top: 2px; }
+.row-warn { color: var(--amber); font-size: 12.5px; margin-top: 6px; max-width: 72ch; }
+.row-ctl { display: flex; align-items: center; gap: 10px; }
+.tag { font-size: 11.5px; font-weight: 600; padding: 1px 7px; border-radius: 20px; border: 1px solid currentColor; line-height: 17px; }
+.tag.moderate { color: var(--amber); }
+.tag.advanced { color: var(--danger); }
+.tag.reboot { color: var(--cool); }
+.tag.done { color: var(--ok); }
+.tag.partial { color: var(--amber); }
+.state { font-size: 12.5px; color: var(--muted); min-width: 64px; text-align: right; }
+.spin { width: 16px; height: 16px; border-radius: 50%; border: 2px solid var(--line); border-top-color: var(--ember); animation: spin .8s linear infinite; }
+@keyframes spin { to { transform: rotate(360deg); } }
 
-  .btn-row { display: grid; gap: 6px; }
-  .cols-5 { grid-template-columns: repeat(5, 1fr); }
-  .cols-2 { grid-template-columns: repeat(2, 1fr); }
+.toolbar { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; }
 
-  button.btn {
-    padding: 8px 10px; border-radius: 9px; cursor: pointer;
-    font-size: 12px; font-weight: 700; border: 1px solid rgba(255,255,255,0.15);
-    background: rgba(255,255,255,0.07); color: var(--text); transition: all 0.16s ease;
-  }
-  button.btn:hover { background: rgba(255,255,255,0.14); border-color: rgba(57,255,90,0.55); transform: translateY(-1px); }
-  button.btn-primary {
-    background: linear-gradient(135deg, var(--emerald), #1fd97e); color: #041307;
-    border-color: rgba(255,255,255,0.45); box-shadow: 0 6px 20px rgba(57,255,90,0.28);
-  }
-  button.btn-danger {
-    background: linear-gradient(135deg, rgba(255,59,92,0.28), rgba(130,18,40,0.52));
-    border-color: rgba(255,59,92,0.55); color: #ffb3c0;
-  }
+/* ---------- overview: thermal strip */
+.strip { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius-m); overflow: hidden; }
+.gauge { padding: 18px 20px 16px; border-left: 1px solid var(--line-soft); min-width: 0; }
+.gauge:first-child { border-left: 0; }
+.gauge-name { color: var(--muted); font-size: 13px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.gauge-val { font: 600 34px/1.1 "Segoe UI Variable Display", "Segoe UI", sans-serif; letter-spacing: -.5px; margin: 6px 0 10px; }
+.gauge-val small { font-size: 15px; font-weight: 500; color: var(--muted); margin-left: 3px; letter-spacing: 0; }
+.bar { height: 6px; border-radius: 6px; background: var(--raised); overflow: hidden; position: relative; }
+.bar i { position: absolute; inset: 0; background: var(--heat); background-size: 100% 100%; clip-path: inset(0 100% 0 0); transition: clip-path .6s ease; }
+.gauge-sub { color: var(--faint); font-size: 12.5px; margin-top: 8px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 
-  .toggle-box {
-    display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 10px;
-    background: rgba(6,10,16,0.45); border: 1px solid rgba(255,255,255,0.09);
-    font-size: 11.5px; color: var(--muted); cursor: pointer;
-  }
-  .toggle-box input { accent-color: var(--emerald); margin-top: 2px; }
+.facts { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0; margin-top: 14px; background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius-m); }
+.fact { padding: 14px 18px; border-left: 1px solid var(--line-soft); }
+.fact:first-child { border-left: 0; }
+.fact b { display: block; font-size: 20px; font-weight: 600; }
+.fact span { color: var(--muted); font-size: 13px; }
 
-  .log-box { padding: 8px 12px; display: flex; flex-direction: column; }
-  .log-scroll { flex: 1; overflow-y: auto; margin-top: 4px; font-family: Consolas, monospace; font-size: 11px; color: #b7cde2; line-height: 1.4; }
-  .right-stack { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+/* ---------- fans */
+.fan-top { display: grid; grid-template-columns: repeat(4, 1fr); background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius-m); }
+.fan-top .gauge-val { font-size: 28px; }
+.curve-wrap { background: var(--surface); border: 1px solid var(--line-soft); border-radius: var(--radius-m); padding: 16px 18px 14px; }
+.curve-head { display: flex; justify-content: space-between; align-items: center; gap: 14px; flex-wrap: wrap; margin-bottom: 12px; }
+#curve { width: 100%; height: 280px; display: block; touch-action: none; }
+#curve .grid line { stroke: var(--line-soft); }
+#curve .axis text { fill: var(--faint); font-size: 11px; }
+#curve .pt { fill: var(--surface); stroke: var(--text); stroke-width: 2; cursor: grab; }
+#curve .pt:hover, #curve .pt.drag { fill: var(--ember); stroke: var(--ember); }
+#curve .now { stroke: var(--text); stroke-dasharray: 3 4; opacity: .6; }
+#curve .now-lbl { fill: var(--text); font-size: 11.5px; }
+.fixed-ctl { display: none; align-items: center; gap: 16px; padding: 18px 2px 6px; }
+.fixed-ctl b { font-size: 22px; min-width: 110px; }
+.mode-fixed .fixed-ctl { display: flex; }
+.mode-fixed #curve, .mode-auto #curve { opacity: .25; pointer-events: none; }
+.no-razer { padding: 40px; text-align: center; color: var(--muted); }
+
+/* ---------- cod */
+.cod-change { display: grid; grid-template-columns: auto 1fr auto; gap: 4px 14px; align-items: start; padding: 10px 18px; border-top: 1px solid var(--line-soft); }
+.cod-change input { margin-top: 4px; accent-color: var(--ember); width: 16px; height: 16px; }
+.cod-val { font-size: 13px; color: var(--muted); white-space: nowrap; }
+.cod-val b { color: var(--text); font-weight: 600; }
+.chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+.chip { display: inline-flex; align-items: center; gap: 6px; padding: 3px 6px 3px 10px; background: var(--raised); border-radius: 20px; font-size: 13px; }
+.chip button { border: 0; background: none; color: var(--muted); cursor: pointer; width: 18px; height: 18px; border-radius: 50%; }
+.chip button:hover { background: var(--line); color: var(--text); }
+
+/* ---------- log drawer, toast, modal */
+.log { position: fixed; right: 16px; bottom: 16px; width: min(560px, calc(100vw - 260px)); max-height: 46vh; display: none; flex-direction: column; background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-m); box-shadow: var(--shadow-pop); z-index: 20; }
+.log.open { display: flex; }
+.log header { display: flex; justify-content: space-between; align-items: center; padding: 10px 12px 10px 16px; border-bottom: 1px solid var(--line-soft); font-weight: 600; }
+.log ol { list-style: none; overflow-y: auto; padding: 8px 16px 12px; font-size: 12.5px; user-select: text; }
+.log li { padding: 3px 0; color: var(--muted); }
+.log li time { color: var(--faint); margin-right: 8px; }
+.toast { position: fixed; left: 50%; bottom: 22px; transform: translate(-50%, 20px); opacity: 0; background: var(--text); color: var(--bg); padding: 9px 16px; border-radius: 8px; font-weight: 500; transition: opacity .18s, transform .18s; pointer-events: none; z-index: 40; max-width: 70vw; }
+.toast.show { opacity: 1; transform: translate(-50%, 0); }
+.scrim { position: fixed; inset: 0; background: rgba(8,10,14,.62); display: none; align-items: center; justify-content: center; z-index: 30; }
+.scrim.open { display: flex; }
+.modal { width: min(540px, 92vw); background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 26px 28px 22px; box-shadow: var(--shadow-pop); }
+.modal h2 { font-size: 21px; margin: 0 0 8px; }
+.modal p { color: var(--muted); margin-bottom: 12px; }
+.modal .rows { margin: 16px 0 4px; }
+.modal-actions { display: flex; justify-content: flex-end; gap: 10px; margin-top: 18px; align-items: center; }
+.modal-actions label { margin-right: auto; color: var(--muted); display: flex; gap: 8px; align-items: center; font-size: 13px; }
+.banner { display: flex; gap: 12px; align-items: center; padding: 12px 16px; border-radius: var(--radius-m); border: 1px solid var(--amber); color: var(--amber); margin-bottom: 18px; font-size: 13.5px; }
+.empty { padding: 26px 18px; color: var(--muted); }
+a.link { color: var(--cool); cursor: pointer; text-decoration: none; }
+a.link:hover { text-decoration: underline; }
+
+@media (max-width: 1050px) { .strip, .fan-top { grid-template-columns: repeat(2, 1fr); } .gauge:nth-child(3) { border-left: 0; } .gauge:nth-child(n+3) { border-top: 1px solid var(--line-soft); } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 </style>
 </head>
 <body>
-  <canvas id="liquidBg"></canvas>
-  <div class="shell">
-    <div class="glass header">
-      <div class="brand">
-        <div class="orb"></div>
-        <span class="title">RAZER CONTROLLER</span>
-        <span class="pill pill-amox">by AMOx</span>
-        <span class="pill">ZERO-RESOURCE TRAY • 3D LIQUID GLASS</span>
-      </div>
-      <div class="header-right">
-        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
-          <input type="checkbox" id="chkGameBoost" checked style="accent-color:#39ff5a;" />
-          Auto-Boost MW4/Warzone
-        </label>
-        <button class="btn" onclick="send({cmd:'trim_ram'})">Free RAM</button>
-      </div>
+<div class="app">
+  <nav class="side" aria-label="Sections">
+    <div class="brand">
+      <svg viewBox="0 0 32 32" aria-hidden="true"><defs><linearGradient id="g" x1="0" x2="1"><stop offset="0" stop-color="#5aa9e6"/><stop offset=".6" stop-color="#f2b33d"/><stop offset="1" stop-color="#ff7a2f"/></linearGradient></defs><path d="M6 26 L13 6 h6 l-3 8 h8 L12 30 l3-11 H9z" fill="url(#g)"/></svg>
+      <b>FrameForge</b>
     </div>
-
-    <div class="glass notice">
-      <span style="font-size:17px;">⚠</span>
-      <div>
-        <strong>CPU &amp; GPU POWER CONTROL:</strong> Set CPU &amp; GPU power to <strong>High / Boost inside Razer Synapse</strong> first.
-        Razer Controller preserves your Synapse power mode, unlocks <strong>independent Max Fan Speed (up to 5300 RPM)</strong>, and pauses all 3D graphics to <strong>0% GPU/CPU</strong> when closed to the System Tray!
-      </div>
+    <button class="nav-item" data-page="overview" aria-current="page"><svg viewBox="0 0 24 24"><path d="M3 12h4l3-8 4 16 3-8h4"/></svg>Overview</button>
+    <button class="nav-item" data-page="fans" id="navFans"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="2"/><path d="M12 10c0-4 1-7 4-7 2 0 3 2 2 4-1 1.5-3 2-6 3zM14 12c4 0 7 1 7 4 0 2-2 3-4 2-1.5-1-2-3-3-6zM12 14c0 4-1 7-4 7-2 0-3-2-2-4 1-1.5 3-2 6-3zM10 12c-4 0-7-1-7-4 0-2 2-3 4-2 1.5 1 2 3 3 6z"/></svg>Fan control</button>
+    <button class="nav-item" data-page="enh"><svg viewBox="0 0 24 24"><path d="M13 2 4 14h7l-1 8 9-12h-7z"/></svg>Enhancements</button>
+    <div class="nav-gap"></div>
+    <button class="nav-item" data-page="performance"><svg viewBox="0 0 24 24"><rect x="4" y="4" width="16" height="16" rx="2"/><path d="M9 9h6v6H9zM9 1v3M15 1v3M9 20v3M15 20v3M1 9h3M1 15h3M20 9h3M20 15h3"/></svg>RAM &amp; CPU</button>
+    <button class="nav-item" data-page="debloat"><svg viewBox="0 0 24 24"><path d="M4 7h16M10 11v6M14 11v6M6 7l1 13h10l1-13M9 7V4h6v3"/></svg>Debloat</button>
+    <button class="nav-item" data-page="privacy"><svg viewBox="0 0 24 24"><path d="M12 3 4 6v6c0 5 3.5 8 8 9 4.5-1 8-4 8-9V6z"/></svg>Privacy</button>
+    <button class="nav-item" data-page="system"><svg viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="M8 21h8M12 17v4"/></svg>Windows</button>
+    <div class="side-foot">
+      <button class="nav-item" id="logBtn"><svg viewBox="0 0 24 24"><path d="M5 4h14v16H5zM8 9h8M8 13h8M8 17h5"/></svg>Activity</button>
+      <button class="nav-item" data-page="settings"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-2.8 1.2V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-2.8-1.2l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1A1.7 1.7 0 0 0 3.1 14H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.2-2.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1A1.7 1.7 0 0 0 10 3.1V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 2.8 1.2l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0 1.2 2.8H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Settings</button>
+      <div class="side-status" id="sideStatus"></div>
     </div>
+  </nav>
 
-    <div class="telemetry-grid">
-      <div class="glass stat-card tilt">
-        <div class="stat-label">RTX 2070 Max-Q</div>
-        <div class="stat-val c-green" id="gpuTemp">-- °C</div>
-        <div class="stat-sub" id="gpuPower">Power: -- W / -- W</div>
-        <div class="stat-sub" id="gpuClocks">Core: -- MHz | Mem: -- MHz</div>
+  <main id="main">
+    <!-- ================= OVERVIEW -->
+    <section class="page on" id="p-overview">
+      <div class="page-head"><div><h1 id="ovTitle">Your PC</h1><p id="ovSub">Live readings refresh every 1.5 s while this window is open, and stop when it's hidden.</p></div></div>
+      <div class="strip">
+        <div class="gauge"><div class="gauge-name" id="gCpuName">Processor</div><div class="gauge-val" id="gCpu">–<small>%</small></div><div class="bar"><i id="bCpu"></i></div><div class="gauge-sub" id="gCpuSub">–</div></div>
+        <div class="gauge"><div class="gauge-name" id="gGpuName">Graphics</div><div class="gauge-val" id="gGpu">–<small>°C</small></div><div class="bar"><i id="bGpu"></i></div><div class="gauge-sub" id="gGpuSub">–</div></div>
+        <div class="gauge"><div class="gauge-name">Memory</div><div class="gauge-val" id="gRam">–<small>GB</small></div><div class="bar"><i id="bRam"></i></div><div class="gauge-sub" id="gRamSub">–</div></div>
+        <div class="gauge"><div class="gauge-name">Background processes</div><div class="gauge-val" id="gProc">–</div><div class="bar"><i id="bProc"></i></div><div class="gauge-sub" id="gProcSub">–</div></div>
       </div>
-      <div class="glass stat-card tilt">
-        <div class="stat-label">Intel i7-9750H &amp; RAM</div>
-        <div class="stat-val c-cyan" id="cpuFreq">-- MHz</div>
-        <div class="stat-sub" id="cpuLoad">CPU Load: --%</div>
-        <div class="stat-sub" id="ramText">RAM: -- / 16.0 GB</div>
+      <div class="facts">
+        <div class="fact"><b id="fFans">–</b><span id="fFansSub">Fans</span></div>
+        <div class="fact"><b id="fTweaks">–</b><span>Tweaks applied by FrameForge</span></div>
+        <div class="fact"><b id="fGame">Idle</b><span id="fGameSub">Game profile</span></div>
       </div>
-      <div class="glass stat-card tilt">
-        <div class="stat-label">Razer EC Fan &amp; Synapse</div>
-        <div class="stat-val" id="fanRpm">-- RPM</div>
-        <div class="stat-sub" id="fanMode">Fan Mode: --</div>
-        <div class="stat-sub c-green" id="synapseMode">Synapse: --</div>
+      <h2>Quick actions</h2>
+      <div class="rows">
+        <div class="row"><div><div class="row-title">Free standby memory</div><div class="row-desc">Releases cached files Windows is holding in RAM, so a game gets free memory immediately. Nothing you have open is closed.</div></div><div class="row-ctl"><button class="btn" data-act="purge">Free memory</button></div></div>
+        <div class="row" id="qaFans"><div><div class="row-title">Fans to maximum</div><div class="row-desc">Both fans at full speed until you change it on the Fan control page.</div></div><div class="row-ctl"><button class="btn" data-act="fanmax">Max fans</button></div></div>
+        <div class="row"><div><div class="row-title">Apply the recommended set</div><div class="row-desc">Every tweak marked as recommended on the RAM &amp; CPU and Privacy pages. A restore point is created first, and each tweak can be undone on its own.</div></div><div class="row-ctl"><button class="btn primary" data-act="recommended">Review and apply</button></div></div>
       </div>
-      <div class="glass stat-card tilt">
-        <div class="stat-label">NVIDIA FPS &amp; Timer</div>
-        <div class="stat-val c-amber" id="fpsCap">-- FPS</div>
-        <div class="stat-sub" id="timerState">1ms Timer: Default</div>
-        <div class="stat-sub c-green">Tray Mode: Close (X) → Tray</div>
-      </div>
-    </div>
+    </section>
 
-    <div class="perf-grid">
-      <div class="glass card">
-        <div class="card-head">
-          <span class="card-title c-green">1. 3D DIRECT EC FAN COMMANDER</span>
-          <span id="targetRpmLbl" style="font-weight:800;font-size:14px;">5300 RPM</span>
-        </div>
-        <div class="turbine-stage">
-          <canvas id="fan3dCanvas"></canvas>
-          <div class="turbine-badge">
-            <span>LIVE 3D TWIN-TURBINE • PAUSES AT 0% IN TRAY</span>
-            <span>Move cursor to tilt 3D rotor</span>
-          </div>
-        </div>
-        <input type="range" id="fanSlider" min="2500" max="5300" step="100" value="5300"
-               oninput="document.getElementById('targetRpmLbl').textContent = this.value + ' RPM'" />
-        <div class="btn-row cols-5">
-          <button class="btn" onclick="send({cmd:'set_fan_auto'})">AUTO</button>
-          <button class="btn" onclick="applyFanPreset(3500)">3500</button>
-          <button class="btn" onclick="applyFanPreset(4200)">4200</button>
-          <button class="btn" onclick="applyFanPreset(4800)">4800</button>
-          <button class="btn btn-primary" onclick="applyFanPreset(5300)">MAX 5300</button>
-        </div>
-        <button class="btn btn-primary" onclick="send({cmd:'set_fan_rpm', rpm: +document.getElementById('fanSlider').value})">
-          Apply Selected Fan RPM
-        </button>
-        <label class="toggle-box">
-          <input type="checkbox" id="chkWatchdog" checked />
-          <span><strong class="c-green">Anti-Synapse Fan Lock + 88°C Thermal Guard</strong> — Re-locks RPM if Synapse resets to Auto, and auto-boosts to 5300 RPM if GPU hits 88°C.</span>
-        </label>
-      </div>
-
-      <div class="right-stack">
-        <div class="glass card">
-          <div class="card-head">
-            <span class="card-title c-amber">2. FPS CAP &amp; UNCAP (NVIDIA DRIVER)</span>
-            <span id="targetFpsLbl" style="font-weight:800;font-size:14px;">143 FPS</span>
-          </div>
-          <input type="range" id="fpsSlider" min="30" max="300" step="1" value="143"
-                 oninput="document.getElementById('targetFpsLbl').textContent = this.value + ' FPS'" />
-          <div class="btn-row cols-5">
-            <button class="btn" onclick="applyFpsPreset(60)">60</button>
-            <button class="btn" onclick="applyFpsPreset(75)">75</button>
-            <button class="btn" onclick="applyFpsPreset(90)">90</button>
-            <button class="btn" onclick="applyFpsPreset(120)">120</button>
-            <button class="btn" onclick="applyFpsPreset(143)">143</button>
-          </div>
-          <div class="btn-row cols-2">
-            <button class="btn btn-primary" onclick="send({cmd:'set_fps_cap', fps: +document.getElementById('fpsSlider').value})">CAP FPS (Apply)</button>
-            <button class="btn" onclick="send({cmd:'set_fps_cap', fps: 0})">UNCAP FPS (Unlimited)</button>
-          </div>
+    <!-- ================= FANS -->
+    <section class="page" id="p-fans">
+      <div class="page-head"><div><h1>Fan control</h1><p id="fanModel">Direct control of the laptop's embedded controller. Both fans are always set together.</p></div></div>
+      <div id="fanBody">
+        <div class="fan-top">
+          <div class="gauge"><div class="gauge-name">Fan 1</div><div class="gauge-val" id="fan1">–<small>rpm</small></div><div class="bar"><i id="bFan1"></i></div></div>
+          <div class="gauge"><div class="gauge-name">Fan 2</div><div class="gauge-val" id="fan2">–<small>rpm</small></div><div class="bar"><i id="bFan2"></i></div></div>
+          <div class="gauge"><div class="gauge-name">GPU temperature</div><div class="gauge-val" id="fanGpu">–<small>°C</small></div><div class="bar"><i id="bFanGpu"></i></div></div>
+          <div class="gauge"><div class="gauge-name">CPU load</div><div class="gauge-val" id="fanCpu">–<small>%</small></div><div class="bar"><i id="bFanCpu"></i></div></div>
         </div>
 
-        <div class="glass card" style="flex:1;">
-          <div class="card-title c-cyan">3. MAXIMUM POWER — MW4 &amp; WARZONE SUITE</div>
-          <div class="card-desc">
-            • Verified NVAPI64 DRS: Prefer Max Performance, High-Perf Textures, Threaded Opt ON<br/>
-            • CPU Aggressive Turbo 100%, Idle 5%, Cores Unparked, PCIe ASPM OFF<br/>
-            • Kernel MMCSS Gaming Priority, HAGS, Game Mode &amp; 1.0 ms Frame-Pacing Timer
-          </div>
-          <div class="btn-row cols-2" style="margin-top:auto;">
-            <button class="btn btn-primary" onclick="send({cmd:'apply_max_power'})">⚡ ACTIVATE MAX POWER</button>
-            <button class="btn btn-danger" onclick="send({cmd:'restore_defaults'})">Restore Defaults</button>
-          </div>
+        <h2>Performance mode</h2>
+        <div class="rows">
+          <div class="row"><div><div class="row-title">Mode</div><div class="row-desc" id="pmDesc">The same modes Razer Synapse offers. Gaming raises the CPU and GPU power limits.</div></div>
+            <div class="row-ctl"><div class="seg" id="pmSeg"><button data-m="0">Balanced</button><button data-m="1">Gaming</button><button data-m="2" id="pmCreator">Creator</button><button data-m="4">Custom</button></div></div></div>
+          <div class="row" id="boostRow" hidden><div><div class="row-title">Custom power levels</div><div class="row-desc">Custom mode always uses automatic fans: the firmware doesn't accept a manual fan speed in this mode.</div></div>
+            <div class="row-ctl">CPU <select id="cpuBoost"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option><option value="3">Boost</option></select>
+              GPU <select id="gpuBoost"><option value="0">Low</option><option value="1">Medium</option><option value="2">High</option></select>
+              <button class="btn" id="boostApply">Apply</button></div></div>
         </div>
-      </div>
-    </div>
 
-    <div class="glass log-box">
-      <div class="stat-label">RAZER CONTROLLER KERNEL &amp; EC LOG — AMOx</div>
-      <div class="log-scroll" id="logBox"></div>
-    </div>
-  </div>
+        <h2>Fans</h2>
+        <div class="curve-wrap" id="curveWrap">
+          <div class="curve-head">
+            <div class="seg" id="fanSeg"><button data-f="auto">Automatic</button><button data-f="fixed">Fixed speed</button><button data-f="curve">Custom curve</button></div>
+            <div class="toolbar"><button class="btn quiet" id="curveReset">Reset curve</button><button class="btn primary" id="fanApply">Apply fan settings</button></div>
+          </div>
+          <div class="hint" id="fanModeHint"></div>
+          <div class="fixed-ctl"><b id="fixedLbl">4500 rpm</b><input type="range" id="fixedRpm" min="2200" max="5300" step="100" /></div>
+          <svg id="curve" viewBox="0 0 760 280" role="img" aria-label="Fan curve: GPU temperature to fan speed. Drag the points to edit."></svg>
+        </div>
+        <div class="rows" style="margin-top:14px">
+          <div class="row"><div><div class="row-title">Thermal guard</div><div class="row-desc">Both fans go to maximum if the GPU reaches this temperature, in any mode except Automatic.</div></div><div class="row-ctl"><input type="number" id="safetyT" min="70" max="95" /> °C</div></div>
+          <div class="row"><div><div class="row-title">Keep fans up under heavy CPU load</div><div class="row-desc">Windows can't read this laptop's CPU temperature without a kernel driver, so the curve uses GPU temperature plus CPU load. Above the load threshold the fans never drop below the minimum speed.</div></div><div class="row-ctl"><input type="number" id="loadThr" min="30" max="100" /> % → <input type="number" id="loadRpm" min="2000" max="5300" step="100" /> rpm</div></div>
+          <div class="row"><div><div class="row-title">Hold my setting</div><div class="row-desc">Re-applies your fan setting within a few seconds if Synapse or the firmware changes it (for example after sleep).</div></div><div class="row-ctl"><label class="switch"><input type="checkbox" id="enforce"><i></i></label></div></div>
+        </div>
+
+        <h2>Laptop</h2>
+        <div class="rows">
+          <div class="row" id="battRow"><div><div class="row-title">Battery health optimizer</div><div class="row-desc">Stops charging at about 80% to slow battery wear when you mostly play plugged in.</div></div><div class="row-ctl"><label class="switch"><input type="checkbox" id="battCare"><i></i></label></div></div>
+          <div class="row" id="kbRow"><div><div class="row-title">Keyboard backlight</div></div><div class="row-ctl" style="width:260px"><input type="range" id="kbBright" min="0" max="255" /></div></div>
+        </div>
+        <h2>Razer software</h2>
+        <div class="rows" id="razerTweaks"></div>
+      </div>
+      <div class="rows no-razer" id="noRazer" hidden>No supported Razer Blade was detected, so fan control is unavailable. Everything else in FrameForge works on any Windows PC.</div>
+    </section>
+
+    <!-- ================= ENHANCEMENTS -->
+    <section class="page" id="p-enh">
+      <div class="page-head"><div><h1>Enhancements</h1><p>Changes that make games run better on this machine: a profile that switches on when a game starts, a Call of Duty config fixer, memory and power tools.</p></div></div>
+
+      <h2>Game profile</h2>
+      <div class="rows">
+        <div class="row"><div><div class="row-title">Switch to a gaming setup automatically</div><div class="row-desc">When one of the games below starts, FrameForge applies the settings on this page and restores your normal setup when it closes. Detection costs about 1 ms every 3 seconds.</div></div><div class="row-ctl"><label class="switch"><input type="checkbox" id="gpOn"><i></i></label></div></div>
+        <div class="row"><div><div class="row-title">Games</div><div class="chips" id="gpGames" style="margin-top:8px"></div></div><div class="row-ctl"><input type="text" id="gpAdd" placeholder="game.exe" style="width:150px" /><button class="btn" id="gpAddBtn">Add</button></div></div>
+        <div class="row"><div><div class="row-title">Power plan while playing</div><div class="row-desc">High or Ultimate Performance keeps CPU clocks up. Your normal plan comes back when the game closes.</div></div><div class="row-ctl"><select id="gpPlan"></select></div></div>
+        <div class="row" id="gpRazerRow"><div><div class="row-title">Razer mode while playing</div></div><div class="row-ctl"><select id="gpRazer"><option value="">Don't change</option><option value="1">Gaming</option><option value="2">Creator</option><option value="0">Balanced</option></select></div></div>
+        <div class="row" id="gpFanRow"><div><div class="row-title">Use the custom fan curve while playing</div></div><div class="row-ctl"><label class="switch"><input type="checkbox" id="gpFan"><i></i></label></div></div>
+        <div class="row"><div><div class="row-title">Free standby memory when the game starts</div></div><div class="row-ctl"><label class="switch"><input type="checkbox" id="gpPurge"><i></i></label></div></div>
+      </div>
+
+      <h2>Call of Duty settings</h2>
+      <p class="hint" style="margin-bottom:10px">Low FPS on a 6-core laptop CPU is usually caused by CPU load and heat, not graphics quality. These changes remove CPU-heavy effects and background shader compiling, and fix render-scale settings that only blur the image. Close the game before applying. A backup is made every time.</p>
+      <div id="codList"></div>
+
+      <h2>Memory</h2>
+      <div class="rows">
+        <div class="row"><div><div class="row-title">Standby cache</div><div class="row-desc" id="memLine">–</div></div><div class="row-ctl"><button class="btn" data-act="purge">Free memory</button></div></div>
+        <div class="row"><div><div class="row-title">Free it automatically when RAM runs low</div><div class="row-desc">Checks every 6 seconds, and acts at most once a minute when truly free memory drops below the limit.</div></div><div class="row-ctl"><input type="number" id="memThr" min="256" max="8192" step="128" /> MB <label class="switch"><input type="checkbox" id="memAuto"><i></i></label></div></div>
+      </div>
+
+      <h2>NVIDIA frame limiter</h2>
+      <div class="rows" id="nvRows">
+        <div class="row"><div><div class="row-title">Driver FPS cap for all games</div><div class="row-desc">An in-game cap with NVIDIA Reflex has lower latency. Use this for games without their own limiter, or to keep a laptop cooler. 0 = unlimited.</div></div><div class="row-ctl"><input type="number" id="nvFps" min="0" max="1000" /><button class="btn" id="nvApply">Apply</button></div></div>
+      </div>
+
+      <h2>Power plan</h2>
+      <div class="rows" id="planRows"></div>
+
+      <h2>Bigger wins that need other tools</h2>
+      <div class="rows" id="tips"></div>
+    </section>
+
+    <!-- ================= TWEAK PAGES -->
+    <section class="page" id="p-performance">
+      <div class="page-head"><div><h1>RAM &amp; CPU</h1><p>Fewer background processes, less RAM in use and fewer CPU spikes. These work on any Windows 10/11 PC.</p></div><div class="toolbar"><button class="btn" data-recommend="performance">Apply recommended</button></div></div>
+      <div data-tweaks="performance"></div>
+    </section>
+    <section class="page" id="p-debloat">
+      <div class="page-head"><div><h1>Debloat</h1><p>Remove Microsoft apps you don't use. Each item says what stops working. Most can be undone with one click.</p></div><div class="toolbar"><button class="btn quiet" id="rescan">Re-check installed apps</button></div></div>
+      <div data-tweaks="debloat"></div>
+    </section>
+    <section class="page" id="p-privacy">
+      <div class="page-head"><div><h1>Privacy</h1><p>Telemetry, ads and suggestions, adapted from Chris Titus Tech's WinUtil.</p></div><div class="toolbar"><button class="btn" data-recommend="privacy">Apply recommended</button></div></div>
+      <div data-tweaks="privacy"></div>
+    </section>
+    <section class="page" id="p-system">
+      <div class="page-head"><div><h1>Windows</h1><p>Explorer, taskbar, storage and cleanup.</p></div></div>
+      <div data-tweaks="system"></div>
+    </section>
+
+    <!-- ================= SETTINGS -->
+    <section class="page" id="p-settings">
+      <div class="page-head"><div><h1>Settings</h1><p id="aboutLine">FrameForge</p></div></div>
+      <div class="rows">
+        <div class="row"><div><div class="row-title">When I close the window</div></div><div class="row-ctl"><select id="sClose"><option value="ask">Ask me</option><option value="tray">Keep running in the tray</option><option value="quit">Quit FrameForge</option></select></div></div>
+        <div class="row"><div><div class="row-title">Start with Windows</div><div class="row-desc">Uses a scheduled task, so FrameForge starts with admin rights and no UAC prompt. Needed for fan curves and the game profile to work after a reboot.</div></div><div class="row-ctl"><label class="switch"><input type="checkbox" id="sAuto"><i></i></label></div></div>
+        <div class="row"><div><div class="row-title">Start hidden in the tray</div></div><div class="row-ctl"><label class="switch"><input type="checkbox" id="sMin"><i></i></label></div></div>
+        <div class="row"><div><div class="row-title">Create a restore point before applying tweaks</div><div class="row-desc">Once per session. If anything goes wrong, Windows can roll the whole system back.</div></div><div class="row-ctl"><label class="switch"><input type="checkbox" id="sRp"><i></i></label></div></div>
+        <div class="row"><div><div class="row-title">Theme</div></div><div class="row-ctl"><div class="seg" id="themeSeg"><button data-t="system">System</button><button data-t="dark">Dark</button><button data-t="light">Light</button></div></div></div>
+      </div>
+      <h2>Safety</h2>
+      <div class="rows">
+        <div class="row"><div><div class="row-title">Undo everything FrameForge changed</div><div class="row-desc">Restores every registry value and service exactly as it was before FrameForge touched it. Removed apps are reinstalled where an undo exists.</div></div><div class="row-ctl"><button class="btn danger" data-act="revertall">Undo all</button></div></div>
+        <div class="row"><div><div class="row-title">System Restore</div><div class="row-desc">Opens Windows' own restore tool.</div></div><div class="row-ctl"><button class="btn" data-open="restore">Open</button></div></div>
+        <div class="row"><div><div class="row-title">Log files</div></div><div class="row-ctl"><button class="btn" data-open="logs">Open folder</button></div></div>
+      </div>
+      <h2>About</h2>
+      <div class="rows">
+        <div class="row"><div><div class="row-title">FrameForge is free and open source</div><div class="row-desc">Made by AMOx. Debloat and privacy tweaks are adapted from Chris Titus Tech's WinUtil (MIT). Razer EC protocol from the razer-laptop-control and razer-ctl projects. Not affiliated with Razer, Microsoft, NVIDIA or Activision.</div></div><div class="row-ctl"><button class="btn" data-open="github">GitHub</button></div></div>
+      </div>
+    </section>
+  </main>
+</div>
+
+<aside class="log" id="log" aria-label="Activity"><header>Activity<button class="btn quiet" id="logClose" aria-label="Close activity">Close</button></header><ol id="logList"></ol></aside>
+<div class="toast" id="toast" role="status"></div>
+
+<div class="scrim" id="modal"><div class="modal" role="dialog" aria-modal="true" aria-labelledby="mTitle"><h2 id="mTitle"></h2><div id="mBody"></div><div class="modal-actions" id="mActions"></div></div></div>
 
 <script>
-function send(o) { window.ipc && window.ipc.postMessage(JSON.stringify(o)); }
+'use strict';
+const $ = (s, r = document) => r.querySelector(s);
+const $$ = (s, r = document) => [...r.querySelectorAll(s)];
+const esc = s => String(s ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
-let liveTemp = 58.0, liveRpm = 3200;
-let isPaused = false;
-let mouseX = 0.5, mouseY = 0.5;
-let shaderRaf = null, fanRaf = null;
-
-window.__setPaused = function(paused) {
-  isPaused = !!paused;
-  if (isPaused) {
-    if (shaderRaf) { cancelAnimationFrame(shaderRaf); shaderRaf = null; }
-    if (fanRaf) { cancelAnimationFrame(fanRaf); fanRaf = null; }
-  } else {
-    if (!shaderRaf && window.__startShader) window.__startShader();
-    if (!fanRaf && window.__startFan) window.__startFan();
-  }
-};
-document.addEventListener('visibilitychange', () => window.__setPaused(document.hidden));
-
-function logLine(msg) {
-  const box = document.getElementById('logBox');
-  const div = document.createElement('div');
-  div.textContent = `[${new Date().toTimeString().slice(0,8)}] ${msg}`;
-  box.appendChild(div);
-  box.scrollTop = box.scrollHeight;
-}
-
-window.__onRustEvent = function(type, data) {
-  if (type === 'log') logLine(data);
-  else if (type === 'telemetry') {
-    if (data.gpu) {
-      liveTemp = data.gpu.temp_c || 58;
-      const el = document.getElementById('gpuTemp');
-      el.textContent = `${data.gpu.temp_c.toFixed(0)} °C`;
-      el.className = 'stat-val ' + (liveTemp >= 82 ? 'c-red' : liveTemp >= 70 ? 'c-amber' : 'c-green');
-      document.getElementById('gpuPower').textContent = `Power: ${data.gpu.power_draw_w.toFixed(1)} W / ${data.gpu.power_limit_w.toFixed(0)} W (${data.gpu.pstate})`;
-      document.getElementById('gpuClocks').textContent = `Core: ${data.gpu.core_mhz} MHz | Mem: ${data.gpu.mem_mhz} MHz | Util: ${data.gpu.util_pct}%`;
-    }
-    if (data.sys) {
-      document.getElementById('cpuFreq').textContent = `${data.sys.cpu_freq_mhz} MHz`;
-      document.getElementById('cpuLoad').textContent = `CPU Load: ${data.sys.cpu_load_pct.toFixed(1)}%`;
-      document.getElementById('ramText').textContent = `RAM: ${data.sys.ram_used_gb.toFixed(1)} / ${data.sys.ram_total_gb.toFixed(1)} GB (${data.sys.ram_free_gb.toFixed(1)} GB free)`;
-      document.getElementById('timerState').textContent = data.sys.timer_1ms ? '1ms Timer: ACTIVE' : '1ms Timer: Default';
-    }
-    if (data.ec) {
-      liveRpm = data.ec.fan_rpm || (data.ec.is_manual_fan ? 4500 : 2800);
-      document.getElementById('fanRpm').textContent = data.ec.connected ? (data.ec.is_manual_fan ? `${data.ec.fan_rpm} RPM` : 'AUTO') : 'N/A';
-      document.getElementById('fanMode').textContent = data.ec.connected ? (data.ec.is_manual_fan ? 'Fan Mode: Manual (EC Lock)' : 'Fan Mode: Auto') : 'EC Not Detected';
-      document.getElementById('synapseMode').textContent = `Synapse: ${data.ec.power_mode_name}`;
-    }
-    document.getElementById('fpsCap').textContent = data.fps_limit <= 0 ? 'UNCAPPED' : `${data.fps_limit} FPS`;
-  }
-};
-
-function applyFanPreset(rpm) {
-  document.getElementById('fanSlider').value = rpm;
-  document.getElementById('targetRpmLbl').textContent = rpm + ' RPM';
-  send({cmd: 'set_fan_rpm', rpm});
-}
-function applyFpsPreset(fps) {
-  document.getElementById('fpsSlider').value = fps;
-  document.getElementById('targetFpsLbl').textContent = fps + ' FPS';
-  send({cmd: 'set_fps_cap', fps});
-}
-document.getElementById('chkWatchdog').addEventListener('change', e => send({cmd:'set_watchdog', enabled: e.target.checked}));
-document.getElementById('chkGameBoost').addEventListener('change', e => send({cmd:'set_game_booster', enabled: e.target.checked}));
-
-window.addEventListener('mousemove', e => {
-  if (isPaused) return;
-  mouseX = e.clientX / window.innerWidth;
-  mouseY = e.clientY / window.innerHeight;
-  document.querySelectorAll('.glass').forEach(el => {
-    const r = el.getBoundingClientRect();
-    el.style.setProperty('--lx', (e.clientX - r.left) + 'px');
-    el.style.setProperty('--ly', (e.clientY - r.top) + 'px');
-  });
-});
-
-document.querySelectorAll('.tilt').forEach(card => {
-  card.addEventListener('mousemove', e => {
-    const r = card.getBoundingClientRect();
-    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
-    card.style.transform = `perspective(700px) rotateX(${(-y*8).toFixed(2)}deg) rotateY(${(x*10).toFixed(2)}deg)`;
-  });
-  card.addEventListener('mouseleave', () => card.style.transform = 'perspective(700px) rotateX(0deg) rotateY(0deg)');
-});
-
-// Eco-throttled WebGL2 Liquid Glass Shader (30 FPS cap when visible, 0% when in tray)
-(function initShader() {
-  const canvas = document.getElementById('liquidBg');
-  const gl = canvas.getContext('webgl2', { powerPreference: 'low-power' }) || canvas.getContext('webgl');
-  if (!gl) return;
-  const vs = `attribute vec2 pos; void main(){ gl_Position=vec4(pos,0.0,1.0); }`;
-  const fs = `
-    precision mediump float;
-    uniform vec2 u_res; uniform float u_time; uniform vec2 u_mouse; uniform float u_heat;
-    float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
-    float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
-      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
-    float fbm(vec2 p){ float v=0.0, a=0.5; mat2 rot=mat2(0.8,0.6,-0.6,0.8);
-      for(int i=0;i<4;i++){ v+=a*noise(p); p=rot*p*2.02; a*=0.5; } return v; }
-    void main(){
-      vec2 uv=gl_FragCoord.xy/u_res;
-      vec2 p=(gl_FragCoord.xy-0.5*u_res)/min(u_res.x,u_res.y);
-      vec2 m=(u_mouse-0.5)*1.4; float t=u_time*0.22;
-      vec2 q=vec2(fbm(p*2.0+vec2(t,-t*0.7)), fbm(p*2.0+vec2(-t*0.6,t*0.9)+4.2));
-      float dM=length(p-vec2(m.x,-m.y));
-      float rip=sin(dM*13.0-u_time*3.2)*exp(-dM*2.6)*0.12;
-      vec2 r=vec2(fbm(p*2.1+2.2*q+vec2(1.7,9.2)+rip), fbm(p*2.1+2.2*q+vec2(8.3,2.8)-rip));
-      float f=fbm(p*1.8+2.0*r);
-      vec3 cA=mix(vec3(0.04,0.92,0.36), vec3(1.0,0.40,0.12), u_heat);
-      vec3 cB=mix(vec3(0.06,0.68,0.95), vec3(0.95,0.12,0.35), u_heat);
-      vec3 col=mix(vec3(0.02,0.035,0.055), cB*0.35, smoothstep(0.2,0.78,f));
-      col=mix(col, cA*0.46, smoothstep(0.45,0.95,length(q)));
-      float caustic=pow(clamp(dot(q,r)*1.3,0.0,1.0),4.0);
-      col+=mix(cA,vec3(0.85,0.98,1.0),0.5)*caustic*0.5;
-      col+=cA*exp(-dM*3.4)*0.20;
-      col*=1.0-0.36*dot(uv-0.5,uv-0.5);
-      gl_FragColor=vec4(col,1.0);
-    }`;
-  function comp(t,s){ const sh=gl.createShader(t); gl.shaderSource(sh,s); gl.compileShader(sh); return sh; }
-  const prog=gl.createProgram(); gl.attachShader(prog,comp(gl.VERTEX_SHADER,vs)); gl.attachShader(prog,comp(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(prog); gl.useProgram(prog);
-  const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
-  const loc=gl.getAttribLocation(prog,'pos'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
-  const uRes=gl.getUniformLocation(prog,'u_res'), uTime=gl.getUniformLocation(prog,'u_time'), uMouse=gl.getUniformLocation(prog,'u_mouse'), uHeat=gl.getUniformLocation(prog,'u_heat');
-  function resize(){ canvas.width=Math.floor(innerWidth*0.65); canvas.height=Math.floor(innerHeight*0.65); gl.viewport(0,0,canvas.width,canvas.height); }
-  addEventListener('resize', resize); resize();
-  let start=performance.now(), lastDraw=0, smoothHeat=0;
-  function frame(now){
-    if (isPaused) { shaderRaf = null; return; }
-    shaderRaf = requestAnimationFrame(frame);
-    if (now - lastDraw < 33) return; // 30 FPS eco-cap so GPU usage stays near 0%
-    lastDraw = now;
-    smoothHeat += (Math.max(0,Math.min(1,(liveTemp-62)/26)) - smoothHeat)*0.05;
-    gl.uniform2f(uRes, canvas.width, canvas.height);
-    gl.uniform1f(uTime, (now-start)*0.001);
-    gl.uniform2f(uMouse, mouseX, mouseY);
-    gl.uniform1f(uHeat, smoothHeat);
-    gl.drawArrays(gl.TRIANGLES, 0, 6);
-  }
-  window.__startShader = () => { if (!isPaused) shaderRaf = requestAnimationFrame(frame); };
-  window.__startShader();
-})();
-
-// Eco-throttled 3D Twin-Turbine Fan Engine (pauses at 0% in tray)
-(function init3DFan() {
-  const c = document.getElementById('fan3dCanvas'), ctx = c.getContext('2d');
-  let angle = 0, lastDraw = 0;
-  function proj(x,y,z,cx,cy,p,yw){
-    const cyw=Math.cos(yw), syw=Math.sin(yw), cp=Math.cos(p), sp=Math.sin(p);
-    const x1=x*cyw-z*syw, z1=x*syw+z*cyw, y2=y*cp-z1*sp, z2=y*sp+z1*cp, s=320/(320+z2);
-    return {x:cx+x1*s, y:cy+y2*s, s, z:z2};
-  }
-  function drawRotor(ox,cy,p,yw,ra){
-    const ring = liveTemp>=82?'#ff4d6d':liveTemp>=70?'#ffb830':'#39ff5a';
-    const polys=[];
-    for(let i=0;i<11;i++){
-      const a0=ra+(i/11)*Math.PI*2, a1=a0+0.34;
-      const pts=[
-        proj(ox+Math.cos(a0)*13,Math.sin(a0)*13,-5,c.width/2,cy,p,yw),
-        proj(ox+Math.cos(a0+0.14)*54,Math.sin(a0+0.14)*54,-11,c.width/2,cy,p,yw),
-        proj(ox+Math.cos(a1+0.14)*54,Math.sin(a1+0.14)*54,11,c.width/2,cy,p,yw),
-        proj(ox+Math.cos(a1)*13,Math.sin(a1)*13,5,c.width/2,cy,p,yw)
-      ];
-      polys.push({pts, z:(pts[0].z+pts[1].z+pts[2].z+pts[3].z)/4});
-    }
-    polys.sort((a,b)=>b.z-a.z);
-    ctx.beginPath();
-    for(let k=0;k<=36;k++){ const a=(k/36)*Math.PI*2, pt=proj(ox+Math.cos(a)*58,Math.sin(a)*58,0,c.width/2,cy,p,yw); k?ctx.lineTo(pt.x,pt.y):ctx.moveTo(pt.x,pt.y); }
-    ctx.strokeStyle=ring; ctx.lineWidth=2; ctx.stroke();
-    polys.forEach(({pts,z})=>{
-      const sh=Math.max(0.25,Math.min(1,0.72-z*0.012));
-      ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y); ctx.lineTo(pts[1].x,pts[1].y); ctx.lineTo(pts[2].x,pts[2].y); ctx.lineTo(pts[3].x,pts[3].y); ctx.closePath();
-      ctx.fillStyle=`rgba(${Math.round(35*sh)},${Math.round(215*sh)},${Math.round(145*sh)},0.78)`; ctx.strokeStyle='rgba(220,255,235,0.42)'; ctx.lineWidth=0.8; ctx.fill(); ctx.stroke();
+// ---------------------------------------------------------------- bridge
+const pending = new Map();
+let seq = 0;
+const ff = window.ff = {
+  call(cmd, args = {}) {
+    return new Promise((resolve, reject) => {
+      const id = ++seq;
+      pending.set(id, { resolve, reject });
+      window.ipc.postMessage(JSON.stringify({ cmd, id, ...args }));
     });
-    const hub=proj(ox,0,0,c.width/2,cy,p,yw);
-    ctx.beginPath(); ctx.arc(hub.x,hub.y,12*hub.s,0,Math.PI*2); ctx.fillStyle=ring; ctx.fill();
+  },
+  on(ev, data) {
+    if (ev === 'reply') {
+      const p = pending.get(data.id); if (!p) return;
+      pending.delete(data.id);
+      data.ok ? p.resolve(data.data) : p.reject(new Error(data.error));
+    } else if (ev === 'telemetry') renderTelemetry(data);
+    else if (ev === 'log') addLog(data);
+    else if (ev === 'visible') { if (data) refreshVisible(); }
+    else if (ev === 'close_prompt') closePrompt();
   }
-  function loop(now){
-    if (isPaused) { fanRaf = null; return; }
-    fanRaf = requestAnimationFrame(loop);
-    if (now - lastDraw < 33) return;
-    lastDraw = now;
-    const r = c.getBoundingClientRect();
-    if (c.width !== Math.floor(r.width) || c.height !== Math.floor(r.height)) { c.width=Math.max(300,Math.floor(r.width)); c.height=Math.max(120,Math.floor(r.height)); }
-    ctx.clearRect(0,0,c.width,c.height);
-    angle += 0.08 + (liveRpm/5300)*0.36;
-    const p=(mouseY-0.5)*0.65, yw=(mouseX-0.5)*0.85, cy=c.height*0.48;
-    drawRotor(-92,cy,p,yw,angle); drawRotor(92,cy,p,yw,-angle*1.03);
-  }
-  window.__startFan = () => { if (!isPaused) fanRaf = requestAnimationFrame(loop); };
-  window.__startFan();
-})();
+};
 
-logLine('Razer Controller v2.0 (by AMOx) ready. Closing window minimizes to System Tray at 0% GPU/CPU.');
-send({cmd: 'get_telemetry'});
+let S = {}, INFO = {}, TWEAKS = [], PLANS = [];
+const busy = new Set();
+
+function toast(msg) {
+  const t = $('#toast'); t.textContent = msg; t.classList.add('show');
+  clearTimeout(toast.h); toast.h = setTimeout(() => t.classList.remove('show'), 3200);
+}
+function addLog({ t, msg }) {
+  const li = document.createElement('li');
+  li.innerHTML = `<time>${esc(t)}</time>${esc(msg)}`;
+  const ol = $('#logList'); ol.appendChild(li);
+  while (ol.children.length > 300) ol.firstChild.remove();
+  ol.scrollTop = ol.scrollHeight;
+}
+async function run(cmd, args, okMsg) {
+  try { const r = await ff.call(cmd, args); if (okMsg) toast(typeof okMsg === 'function' ? okMsg(r) : okMsg); return r; }
+  catch (e) { toast(e.message); throw e; }
+}
+
+// ---------------------------------------------------------------- modal
+function modal(title, bodyHtml, actions) {
+  $('#mTitle').textContent = title; $('#mBody').innerHTML = bodyHtml;
+  const box = $('#mActions'); box.innerHTML = '';
+  return new Promise(res => {
+    actions.forEach(a => {
+      if (a.check) { const l = document.createElement('label'); l.innerHTML = `<input type="checkbox" id="mCheck"> ${esc(a.check)}`; box.appendChild(l); return; }
+      const b = document.createElement('button'); b.className = 'btn ' + (a.cls || ''); b.textContent = a.label;
+      b.onclick = () => { const c = $('#mCheck'); $('#modal').classList.remove('open'); res({ v: a.value, checked: c ? c.checked : false }); };
+      box.appendChild(b);
+    });
+    $('#modal').classList.add('open');
+    setTimeout(() => box.querySelector('.primary')?.focus(), 30);
+  });
+}
+async function closePrompt() {
+  const r = await modal('Keep FrameForge running?',
+    '<p>In the tray, FrameForge keeps your fan curve, game profile and memory cleaner working. It uses no measurable CPU there: it checks a few sensors every 3 seconds and runs no animations.</p>',
+    [{ check: "Don't ask again" }, { label: 'Quit', value: 'quit' }, { label: 'Keep running in the tray', value: 'tray', cls: 'primary' }]);
+  ff.call('close_choice', { action: r.v, remember: r.checked });
+  if (r.checked) { S.close_action = r.v; $('#sClose').value = r.v; }
+}
+
+// ---------------------------------------------------------------- nav
+function show(page) {
+  $$('.nav-item[data-page]').forEach(b => b.setAttribute('aria-current', b.dataset.page === page ? 'page' : 'false'));
+  $$('.page').forEach(p => p.classList.toggle('on', p.id === 'p-' + page));
+  $('#main').scrollTop = 0;
+  if (page === 'debloat' && !show.scanned) { show.scanned = true; loadTweaks(true); }
+  if (page === 'enh') { loadCod(); loadPlans(); }
+}
+$$('.nav-item[data-page]').forEach(b => b.onclick = () => show(b.dataset.page));
+$('#logBtn').onclick = () => $('#log').classList.toggle('open');
+$('#logClose').onclick = () => $('#log').classList.remove('open');
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { $('#log').classList.remove('open'); } });
+document.addEventListener('contextmenu', e => { if (!e.target.closest('input')) e.preventDefault(); });
+
+// ---------------------------------------------------------------- telemetry
+const pct = (el, v) => { el.style.clipPath = `inset(0 ${100 - Math.max(0, Math.min(100, v))}% 0 0)`; };
+let T = null;
+function renderTelemetry(d) {
+  T = d; const s = d.sys;
+  $('#gCpuName').textContent = s.cpu_name || 'Processor';
+  $('#gCpu').innerHTML = `${Math.round(s.cpu_load_pct)}<small>%</small>`; pct($('#bCpu'), s.cpu_load_pct);
+  $('#gCpuSub').textContent = `${(s.cpu_mhz / 1000).toFixed(2)} GHz`;
+  if (s.gpu) {
+    const g = s.gpu;
+    $('#gGpuName').textContent = g.name.replace('NVIDIA GeForce ', '');
+    $('#gGpu').innerHTML = `${g.temp_c}<small>°C</small>`; pct($('#bGpu'), (g.temp_c - 30) / 60 * 100);
+    $('#gGpuSub').textContent = `${g.util_pct}% · ${g.core_mhz} MHz · ${g.power_w.toFixed(0)} of ${g.power_limit_w.toFixed(0)} W`;
+  } else { $('#gGpu').innerHTML = '–'; $('#gGpuSub').textContent = 'No NVIDIA GPU sensors'; }
+  $('#gRam').innerHTML = `${s.ram_used_gb.toFixed(1)}<small>of ${s.ram_total_gb.toFixed(0)} GB</small>`; pct($('#bRam'), s.ram_used_gb / s.ram_total_gb * 100);
+  $('#gRamSub').textContent = d.standby_mb != null ? `${(d.standby_mb / 1024).toFixed(1)} GB standby cache, ${(d.free_mb / 1024).toFixed(1)} GB free` : `${(s.ram_avail_mb / 1024).toFixed(1)} GB available`;
+  $('#gProc').textContent = s.process_count; pct($('#bProc'), (s.process_count - 80) / 220 * 100);
+  $('#gProcSub').textContent = `${s.svchost_count} of them are svchost.exe`;
+  $('#memLine').textContent = d.standby_mb != null ? `${(d.standby_mb / 1024).toFixed(1)} GB of RAM is holding cached files, and ${(d.free_mb / 1024).toFixed(1)} GB is completely free.` : 'Needs administrator rights.';
+  $('#fGame').textContent = d.game ? d.game : (S.game?.enabled ? 'Waiting for a game' : 'Off');
+  if (d.ec && d.ec.connected) {
+    const ec = d.ec, max = INFO.razer?.max_rpm || 5300;
+    $('#fFans').textContent = ec.fan_manual ? `${ec.fan1_rpm} / ${ec.fan2_rpm} rpm` : 'Automatic';
+    $('#fFansSub').textContent = `Fans · ${ec.power_mode_name} mode`;
+    $('#fan1').innerHTML = ec.fan_manual ? `${ec.fan1_rpm}<small>rpm</small>` : 'Auto'; pct($('#bFan1'), ec.fan1_rpm / max * 100);
+    $('#fan2').innerHTML = ec.fan_manual ? `${ec.fan2_rpm}<small>rpm</small>` : 'Auto'; pct($('#bFan2'), ec.fan2_rpm / max * 100);
+    markSeg('#pmSeg', 'm', String(ec.power_mode));
+    $('#boostRow').hidden = ec.power_mode !== 4;
+  } else if (!INFO.razer) { $('#fFans').textContent = '—'; $('#fFansSub').textContent = 'Fan control needs a Razer Blade'; }
+  if (s.gpu) { $('#fanGpu').innerHTML = `${s.gpu.temp_c}<small>°C</small>`; pct($('#bFanGpu'), (s.gpu.temp_c - 30) / 60 * 100); }
+  $('#fanCpu').innerHTML = `${Math.round(s.cpu_load_pct)}<small>%</small>`; pct($('#bFanCpu'), s.cpu_load_pct);
+  drawCurve();
+}
+function refreshVisible() { ff.call('telemetry').then(renderTelemetry).catch(() => {}); }
+
+// ---------------------------------------------------------------- tweaks
+const riskTag = r => r === 'moderate' ? '<span class="tag moderate">Moderate</span>' : r === 'advanced' ? '<span class="tag advanced">Advanced</span>' : '';
+const stateTxt = { applied: 'On', not_applied: 'Off', partial: 'Partly on', unknown: 'Checking…', na: 'Not installed', action: '' };
+
+function tweakRow(t) {
+  const on = t.status === 'applied' || t.status === 'partial';
+  const ctl = busy.has(t.id) ? '<div class="spin" aria-label="Working"></div>'
+    : t.action ? `<button class="btn" data-run="${t.id}">Run</button>`
+    : t.status === 'na' ? '<span class="state">Not installed</span>'
+    : `<span class="state">${stateTxt[t.status]}</span><label class="switch" title="${on ? 'Undo' : 'Apply'}"><input type="checkbox" data-tw="${t.id}" ${on ? 'checked' : ''} ${(on && !t.can_undo) || t.status === 'unknown' ? 'disabled' : ''} aria-label="${esc(t.title)}"><i></i></label>`;
+  return `<div class="row"><div>
+    <div class="row-title">${esc(t.title)} ${riskTag(t.risk)} ${t.reboot ? '<span class="tag reboot">Restart</span>' : ''} ${t.recommended ? '<span class="tag done">Recommended</span>' : ''}</div>
+    ${t.desc ? `<div class="row-desc">${esc(t.desc)}</div>` : ''}
+    ${t.warn ? `<div class="row-warn">${esc(t.warn)}</div>` : ''}
+  </div><div class="row-ctl">${ctl}</div></div>`;
+}
+function renderTweaks() {
+  $$('[data-tweaks]').forEach(host => {
+    const cat = host.dataset.tweaks;
+    const list = TWEAKS.filter(t => t.cat === cat);
+    const groups = [...new Set(list.map(t => t.group))];
+    host.innerHTML = groups.map(g => `<h2>${esc(g)}</h2><div class="rows">${list.filter(t => t.group === g).map(tweakRow).join('')}</div>`).join('');
+  });
+  $('#razerTweaks').innerHTML = TWEAKS.filter(t => t.id === 'razer.services' || t.id === 'debloat.razer_block').map(tweakRow).join('');
+  const applied = TWEAKS.filter(t => t.status === 'applied' && !t.action).length;
+  $('#fTweaks').textContent = `${applied} of ${TWEAKS.filter(t => !t.action).length}`;
+}
+async function loadTweaks(scan = false) {
+  try { TWEAKS = await ff.call('tweaks', { scan }); renderTweaks(); } catch (e) { toast(e.message); }
+}
+async function applyTweaks(ids) {
+  ids.forEach(i => busy.add(i)); renderTweaks();
+  $('#log').classList.add('open');
+  try { TWEAKS = await ff.call('tweak_apply', { ids }); const rb = TWEAKS.some(t => ids.includes(t.id) && t.reboot); toast(rb ? 'Applied. Some changes take effect after a restart.' : 'Applied'); }
+  catch (e) { toast(e.message); }
+  ids.forEach(i => busy.delete(i)); renderTweaks();
+}
+async function undoTweak(id) {
+  busy.add(id); renderTweaks();
+  try { TWEAKS = await ff.call('tweak_undo', { id }); toast('Undone'); } catch (e) { toast(e.message); }
+  busy.delete(id); renderTweaks();
+}
+document.addEventListener('change', async e => {
+  const id = e.target.dataset?.tw; if (!id) return;
+  const t = TWEAKS.find(x => x.id === id);
+  if (e.target.checked) {
+    if (t.risk === 'advanced') {
+      const r = await modal(t.title, `<p>${esc(t.desc)}</p><p style="color:var(--amber)">${esc(t.warn)}</p>`, [{ label: 'Cancel', value: false }, { label: 'Apply', value: true, cls: 'primary' }]);
+      if (!r.v) { e.target.checked = false; return; }
+    }
+    applyTweaks([id]);
+  } else undoTweak(id);
+});
+document.addEventListener('click', async e => {
+  const run1 = e.target.closest('[data-run]');
+  if (run1) { applyTweaks([run1.dataset.run]); return; }
+  const rec = e.target.closest('[data-recommend]');
+  if (rec) recommend([rec.dataset.recommend]);
+  const op = e.target.closest('[data-open]');
+  if (op) ff.call('open', { what: op.dataset.open });
+  const act = e.target.closest('[data-act]');
+  if (act) actions[act.dataset.act]?.();
+});
+async function recommend(cats) {
+  const list = TWEAKS.filter(t => cats.includes(t.cat) && t.recommended && !t.action && t.status !== 'applied' && t.status !== 'na');
+  if (!list.length) { toast('All recommended tweaks are already on'); return; }
+  const r = await modal(`Apply ${list.length} recommended tweak${list.length > 1 ? 's' : ''}?`,
+    `<div class="rows">${list.map(t => `<div class="row"><div><div class="row-title">${esc(t.title)}</div></div></div>`).join('')}</div><p style="margin-top:12px">${S.create_restore_point ? 'A System Restore point is created first. ' : ''}Each one can be undone on its own later.</p>`,
+    [{ label: 'Cancel', value: false }, { label: 'Apply all', value: true, cls: 'primary' }]);
+  if (r.v) applyTweaks(list.map(t => t.id));
+}
+$('#rescan').onclick = () => loadTweaks(true);
+
+const actions = {
+  purge: () => run('purge_standby', {}, mb => `Released ${mb} MB of standby cache`),
+  fanmax: async () => { S.fan.mode = 'fixed'; S.fan.fixed_rpm = INFO.razer?.max_rpm || 5300; await run('fan_set', { fan: S.fan }, 'Fans at maximum'); syncFanUi(); },
+  recommended: () => recommend(['performance', 'privacy']),
+  revertall: async () => {
+    const r = await modal('Undo everything?', '<p>Every tweak FrameForge applied is reverted to the value your PC had before. Removed apps that have an undo are reinstalled from the Microsoft Store.</p>', [{ label: 'Cancel', value: false }, { label: 'Undo all', value: true, cls: 'primary' }]);
+    if (r.v) { $('#log').classList.add('open'); TWEAKS = await run('revert_all', {}, 'Everything was reverted'); renderTweaks(); }
+  },
+};
+
+// ---------------------------------------------------------------- fans
+function markSeg(sel, key, val) { $$(sel + ' button').forEach(b => b.setAttribute('aria-pressed', String(b.dataset[key] === val))); }
+const W = 760, H = 280, PAD = { l: 44, r: 14, t: 12, b: 28 }, TMIN = 30, TMAX = 95;
+function rpmRange() { return [INFO.razer?.min_rpm || 2200, INFO.razer?.max_rpm || 5300]; }
+const xOf = t => PAD.l + (t - TMIN) / (TMAX - TMIN) * (W - PAD.l - PAD.r);
+const yOf = r => { const [a, b] = rpmRange(); return H - PAD.b - (r - a) / (b - a) * (H - PAD.t - PAD.b); };
+const tOf = x => TMIN + (x - PAD.l) / (W - PAD.l - PAD.r) * (TMAX - TMIN);
+const rOf = y => { const [a, b] = rpmRange(); return a + (H - PAD.b - y) / (H - PAD.t - PAD.b) * (b - a); };
+function drawCurve() {
+  if (!S.fan) return;
+  const svg = $('#curve'), [rmin, rmax] = rpmRange();
+  const pts = [...S.fan.curve].sort((a, b) => a[0] - b[0]);
+  let g = '<defs><linearGradient id="heat" x1="0" x2="1"><stop offset="0" stop-color="#5aa9e6"/><stop offset=".45" stop-color="#7fc0c9"/><stop offset=".7" stop-color="#f2b33d"/><stop offset=".88" stop-color="#ff7a2f"/><stop offset="1" stop-color="#f0565b"/></linearGradient>'
+    + `<linearGradient id="fade" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".22"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></linearGradient><mask id="m"><rect x="0" y="0" width="${W}" height="${H}" fill="url(#fade)"/></mask></defs>`;
+  g += '<g class="grid">';
+  for (let t = 30; t <= 95; t += 10) g += `<line x1="${xOf(t)}" x2="${xOf(t)}" y1="${PAD.t}" y2="${H - PAD.b}"/>`;
+  for (let r = Math.ceil(rmin / 500) * 500; r <= rmax; r += 500) g += `<line x1="${PAD.l}" x2="${W - PAD.r}" y1="${yOf(r)}" y2="${yOf(r)}"/>`;
+  g += '</g><g class="axis">';
+  for (let t = 30; t <= 90; t += 10) g += `<text x="${xOf(t)}" y="${H - 8}" text-anchor="middle">${t}°</text>`;
+  for (let r = Math.ceil(rmin / 1000) * 1000; r <= rmax; r += 1000) g += `<text x="${PAD.l - 8}" y="${yOf(r) + 4}" text-anchor="end">${r / 1000}k</text>`;
+  g += '</g>';
+  const line = [[TMIN, pts[0][1]], ...pts, [TMAX, pts[pts.length - 1][1]]].map(([t, r]) => `${xOf(t)},${yOf(r)}`);
+  g += `<polygon points="${xOf(TMIN)},${H - PAD.b} ${line.join(' ')} ${xOf(TMAX)},${H - PAD.b}" fill="url(#heat)" mask="url(#m)"/>`;
+  g += `<polyline points="${line.join(' ')}" fill="none" stroke="url(#heat)" stroke-width="3" stroke-linejoin="round"/>`;
+  const safe = S.fan.safety_temp_c;
+  g += `<line x1="${xOf(safe)}" x2="${xOf(safe)}" y1="${PAD.t}" y2="${H - PAD.b}" stroke="var(--danger)" stroke-width="1.5" stroke-dasharray="2 4"/><text x="${xOf(safe) + 6}" y="${PAD.t + 12}" fill="var(--danger)" font-size="11">guard ${safe}°</text>`;
+  const gt = T?.sys?.gpu?.temp_c;
+  if (gt) g += `<line class="now" x1="${xOf(gt)}" x2="${xOf(gt)}" y1="${PAD.t}" y2="${H - PAD.b}"/><text class="now-lbl" x="${xOf(gt) + 6}" y="${H - PAD.b - 8}">GPU ${gt}°</text>`;
+  pts.forEach(([t, r], i) => { g += `<circle class="pt" data-i="${i}" cx="${xOf(t)}" cy="${yOf(r)}" r="7"><title>${t}°C → ${r} rpm</title></circle>`; });
+  svg.innerHTML = g;
+  S.fan.curve = pts;
+}
+(function curveDrag() {
+  const svg = $('#curve'); let drag = null;
+  const toSvg = e => { const p = svg.createSVGPoint(); p.x = e.clientX; p.y = e.clientY; return p.matrixTransform(svg.getScreenCTM().inverse()); };
+  svg.addEventListener('pointerdown', e => { const c = e.target.closest('.pt'); if (!c) return; drag = +c.dataset.i; svg.setPointerCapture(e.pointerId); c.classList.add('drag'); });
+  svg.addEventListener('pointermove', e => {
+    if (drag == null) return; const p = toSvg(e), [a, b] = rpmRange(), pts = S.fan.curve;
+    const lo = drag > 0 ? pts[drag - 1][0] + 1 : TMIN, hi = drag < pts.length - 1 ? pts[drag + 1][0] - 1 : TMAX;
+    pts[drag] = [Math.round(Math.max(lo, Math.min(hi, tOf(p.x)))), Math.round(Math.max(a, Math.min(b, rOf(p.y))) / 100) * 100];
+    drawCurve(); svg.querySelector(`.pt[data-i="${drag}"]`)?.classList.add('drag');
+  });
+  svg.addEventListener('pointerup', () => { drag = null; });
+})();
+const FAN_HINT = {
+  auto: 'The laptop\'s firmware controls the fans. FrameForge doesn\'t touch them.',
+  fixed: 'Both fans run at one constant speed. The thermal guard still applies.',
+  curve: 'FrameForge sets both fans from GPU temperature every 3 seconds. It ramps up instantly and only slows down after 12 seconds of lower temperatures, so the fans don\'t hunt up and down. Drag the points to shape it.',
+};
+function syncFanUi() {
+  const f = S.fan; if (!f) return;
+  markSeg('#fanSeg', 'f', f.mode);
+  $('#curveWrap').className = 'curve-wrap mode-' + f.mode;
+  $('#fanModeHint').textContent = FAN_HINT[f.mode];
+  const [a, b] = rpmRange(); const fr = $('#fixedRpm'); fr.min = a; fr.max = b; fr.value = f.fixed_rpm;
+  $('#fixedLbl').textContent = f.fixed_rpm + ' rpm';
+  $('#safetyT').value = f.safety_temp_c; $('#loadThr').value = f.cpu_load_threshold; $('#loadRpm').value = f.cpu_load_floor_rpm;
+  $('#enforce').checked = f.enforce; drawCurve();
+}
+$('#fanSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; S.fan.mode = b.dataset.f; syncFanUi(); };
+$('#fixedRpm').oninput = e => { S.fan.fixed_rpm = +e.target.value; $('#fixedLbl').textContent = e.target.value + ' rpm'; };
+$('#curveReset').onclick = () => { S.fan.curve = [[40, 2500], [55, 3200], [65, 3900], [72, 4500], [78, 5000], [84, rpmRange()[1]]]; drawCurve(); };
+$('#fanApply').onclick = () => {
+  Object.assign(S.fan, { safety_temp_c: +$('#safetyT').value || 87, cpu_load_threshold: +$('#loadThr').value || 70, cpu_load_floor_rpm: +$('#loadRpm').value || 3800, enforce: $('#enforce').checked });
+  run('fan_set', { fan: S.fan }, 'Fan settings applied'); syncFanUi();
+};
+$('#pmSeg').onclick = async e => {
+  const b = e.target.closest('button'); if (!b || b.disabled) return;
+  const m = +b.dataset.m;
+  if (m === 4) { $('#boostRow').hidden = false; markSeg('#pmSeg', 'm', '4'); return; }
+  await run('razer_power', { mode: m }, `${b.textContent} mode`); markSeg('#pmSeg', 'm', String(m));
+};
+$('#boostApply').onclick = () => run('razer_boost', { cpu: +$('#cpuBoost').value, gpu: +$('#gpuBoost').value }, 'Custom mode applied');
+$('#battCare').onchange = e => run('battery_care', { on: e.target.checked }).catch(() => { e.target.checked = !e.target.checked; });
+$('#kbBright').onchange = e => run('kb_brightness', { v: +e.target.value });
+
+// ---------------------------------------------------------------- enhancements
+function gpSave() {
+  const g = S.game;
+  g.enabled = $('#gpOn').checked; g.game_power_plan = $('#gpPlan').value;
+  g.razer_power_mode = $('#gpRazer').value === '' ? null : +$('#gpRazer').value;
+  g.fan_curve_in_game = $('#gpFan').checked; g.purge_standby_on_launch = $('#gpPurge').checked;
+  run('game_set', { game: g });
+}
+function renderGames() {
+  $('#gpGames').innerHTML = S.game.games.map((n, i) => `<span class="chip">${esc(n)}<button data-rm="${i}" aria-label="Remove ${esc(n)}">×</button></span>`).join('') || '<span class="hint">No games yet</span>';
+}
+$('#gpGames').onclick = e => { const b = e.target.closest('[data-rm]'); if (!b) return; S.game.games.splice(+b.dataset.rm, 1); renderGames(); gpSave(); };
+$('#gpAddBtn').onclick = () => { const v = $('#gpAdd').value.trim(); if (!v) return; S.game.games.push(v.toLowerCase().endsWith('.exe') ? v : v + '.exe'); $('#gpAdd').value = ''; renderGames(); gpSave(); };
+$('#gpAdd').onkeydown = e => { if (e.key === 'Enter') $('#gpAddBtn').click(); };
+['#gpOn', '#gpPlan', '#gpRazer', '#gpFan', '#gpPurge'].forEach(s => $(s).addEventListener('change', gpSave));
+
+async function loadPlans() {
+  try { PLANS = await ff.call('plans'); } catch { return; }
+  const sel = $('#gpPlan');
+  sel.innerHTML = '<option value="">Don\'t change</option>' + PLANS.map(p => `<option value="${p.guid}">${esc(p.name)}</option>`).join('');
+  sel.value = S.game.game_power_plan || '';
+  const hasUlt = PLANS.some(p => /ultimate/i.test(p.name));
+  $('#planRows').innerHTML = PLANS.map(p => `<div class="row"><div><div class="row-title">${esc(p.name)} ${p.active ? '<span class="tag done">Active</span>' : ''}</div></div><div class="row-ctl">${p.active ? '' : `<button class="btn" data-plan="${p.guid}">Use this plan</button>`}</div></div>`).join('')
+    + (hasUlt ? '' : '<div class="row"><div><div class="row-title">Ultimate Performance</div><div class="row-desc">A hidden Windows plan that removes power-saving latency. Best used only while gaming, through the game profile above.</div></div><div class="row-ctl"><button class="btn" id="addUlt">Add plan</button></div></div>');
+  $$('[data-plan]').forEach(b => b.onclick = async () => { PLANS = await run('plan_set', { guid: b.dataset.plan }, 'Power plan changed'); loadPlans(); });
+  $('#addUlt') && ($('#addUlt').onclick = async () => { await run('plan_add_ultimate', {}, 'Ultimate Performance added'); loadPlans(); });
+}
+
+async function loadCod() {
+  let list; try { list = await ff.call('cod_list'); } catch { return; }
+  if (!list.length) { $('#codList').innerHTML = '<div class="rows empty">No Call of Duty config was found. Start the game once, then come back.</div>'; return; }
+  $('#codList').innerHTML = list.map((c, ci) => `
+    <div class="rows" style="margin-bottom:12px">
+      <div class="row"><div><div class="row-title">${esc(c.game)} <span class="hint">${esc(c.gpu)}</span></div>
+        <div class="row-desc">${c.changes.length ? `${c.changes.length} setting${c.changes.length > 1 ? 's' : ''} can be improved` : 'Already optimized'}</div></div>
+        <div class="row-ctl">${c.backups.length ? `<select data-bk="${ci}"><option value="">Restore a backup…</option>${c.backups.map(b => `<option>${esc(b)}</option>`).join('')}</select>` : ''}
+        ${c.changes.length ? `<button class="btn primary" data-cod="${ci}">Apply selected</button>` : ''}</div></div>
+      ${c.changes.map(ch => `<label class="cod-change"><input type="checkbox" checked data-key="${esc(ch.key)}" data-c="${ci}"><div><div class="row-title">${esc(ch.label)}</div>${ch.why ? `<div class="row-desc">${esc(ch.why)}</div>` : ''}</div><div class="cod-val">${esc(ch.current)} → <b>${esc(ch.target)}</b></div></label>`).join('')}
+    </div>`).join('');
+  $$('[data-cod]').forEach(b => b.onclick = async () => {
+    const ci = +b.dataset.cod, keys = $$(`input[data-c="${ci}"]:checked`).map(i => i.dataset.key);
+    if (!keys.length) return;
+    await run('cod_apply', { path: list[ci].path, keys }, `${keys.length} setting(s) changed. A backup was saved.`); loadCod();
+  });
+  $$('[data-bk]').forEach(s => s.onchange = async () => { if (!s.value) return; await run('cod_restore', { path: list[+s.dataset.bk].path, backup: s.value }, 'Backup restored'); loadCod(); });
+}
+$('#memAuto').onchange = $('#memThr').onchange = () => { S.memory = { auto_purge: $('#memAuto').checked, threshold_mb: +$('#memThr').value || 1024 }; run('memory_set', { memory: S.memory }, S.memory.auto_purge ? 'Automatic memory cleaning on' : 'Automatic memory cleaning off'); };
+$('#nvApply').onclick = () => run('nv_fps', { fps: +$('#nvFps').value || 0 }, v => v ? `Capped at ${v} FPS` : 'Frame limiter off');
+
+function renderTips() {
+  const blade = INFO.razer;
+  const tips = [
+    [blade ? 'Undervolt the CPU (i7-9750H class)' : 'Undervolt the CPU', 'On 8th–10th-gen Intel laptops, a −80 to −125 mV offset with ThrottleStop often cuts 10–15 °C and stops thermal throttling. Some BIOS versions lock undervolting; ThrottleStop shows whether yours does. Test stability before you rely on it.', 'throttlestop', 'Get ThrottleStop'],
+    ['Undervolt the GPU', 'With MSI Afterburner\'s curve editor, about 1,650 MHz at 0.800 V on an RTX 2070 Max-Q keeps the same clocks with less heat and power, which also gives the CPU more cooling headroom.', 'afterburner', 'Get Afterburner'],
+    ['Use an external monitor', 'The laptop screen runs through the Intel graphics chip (Optimus). A monitor on the HDMI or USB-C port connects straight to the NVIDIA GPU and usually adds 5–15% FPS.', null],
+    ['Clean the fans and repaste', 'After 3+ years, dust and dried thermal paste are the main reason a gaming laptop throttles. A service often drops temperatures by 10 °C or more, more than any software tweak can.', null],
+  ];
+  $('#tips').innerHTML = tips.map(([t, d, o, l]) => `<div class="row"><div><div class="row-title">${esc(t)}</div><div class="row-desc">${esc(d)}</div></div><div class="row-ctl">${o ? `<button class="btn" data-open="${o}">${esc(l)}</button>` : ''}</div></div>`).join('');
+}
+
+// ---------------------------------------------------------------- settings
+function applyTheme(t) {
+  const dark = t === 'dark' || (t === 'system' && matchMedia('(prefers-color-scheme: dark)').matches);
+  document.documentElement.dataset.theme = dark ? 'dark' : 'light';
+  markSeg('#themeSeg', 't', t);
+}
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => applyTheme(S.theme || 'system'));
+function setSetting(k, v, msg) { S[k] = v; return run('settings_set', { settings: { [k]: v } }, msg); }
+$('#sClose').onchange = e => setSetting('close_action', e.target.value, 'Saved');
+$('#sAuto').onchange = e => setSetting('start_with_windows', e.target.checked, e.target.checked ? 'FrameForge will start with Windows' : 'Removed from startup').catch(() => { e.target.checked = !e.target.checked; });
+$('#sMin').onchange = e => setSetting('start_minimized', e.target.checked, 'Saved');
+$('#sRp').onchange = e => setSetting('create_restore_point', e.target.checked, 'Saved');
+$('#themeSeg').onclick = e => { const b = e.target.closest('button'); if (!b) return; applyTheme(b.dataset.t); setSetting('theme', b.dataset.t); };
+
+async function firstRun() {
+  return modal('Welcome to FrameForge',
+    `<p>FrameForge tunes Windows for games: fewer background processes, less RAM in use, no telemetry${INFO.razer ? ', and full fan and performance control for your ' + esc(INFO.razer.name) : ''}.</p>
+     <p>Nothing changes until you switch it on. Every change can be undone, and a System Restore point is created before the first one.</p>
+     <div class="rows">
+       <div class="row"><div><div class="row-title">Start with Windows</div><div class="row-desc">Keeps fan curves and the game profile working after a reboot.</div></div><div class="row-ctl"><label class="switch"><input type="checkbox" id="frAuto" checked><i></i></label></div></div>
+       <div class="row"><div><div class="row-title">Closing the window keeps FrameForge in the tray</div></div><div class="row-ctl"><label class="switch"><input type="checkbox" id="frTray" checked><i></i></label></div></div>
+     </div>`,
+    [{ label: 'Get started', value: true, cls: 'primary' }]);
+}
+
+// ---------------------------------------------------------------- boot
+(async function boot() {
+  try { INFO = await ff.call('init'); } catch (e) { toast(e.message); return; }
+  S = INFO.settings; applyTheme(S.theme);
+  $('#aboutLine').textContent = `Version ${INFO.version}`;
+  $('#sideStatus').textContent = INFO.admin ? `v${INFO.version}` : 'Running without admin rights: most changes will fail';
+  $('#sClose').value = S.close_action; $('#sAuto').checked = INFO.autostart; $('#sMin').checked = S.start_minimized; $('#sRp').checked = S.create_restore_point;
+  $('#memAuto').checked = S.memory.auto_purge; $('#memThr').value = S.memory.threshold_mb;
+  $('#nvFps').value = Math.max(0, INFO.fps_limit); $('#nvRows').hidden = INFO.fps_limit < 0;
+  $('#gpOn').checked = S.game.enabled; $('#gpFan').checked = S.game.fan_curve_in_game; $('#gpPurge').checked = S.game.purge_standby_on_launch;
+  $('#gpRazer').value = S.game.razer_power_mode == null ? '' : String(S.game.razer_power_mode);
+  renderGames(); renderTips();
+
+  const r = INFO.razer;
+  $('#fanBody').hidden = !r; $('#noRazer').hidden = !!r;
+  $('#qaFans').hidden = !r; $('#gpRazerRow').hidden = !r; $('#gpFanRow').hidden = !r;
+  if (r) {
+    $('#fanModel').textContent = `${r.name}. Both fans are always set together (${r.min_rpm}–${r.max_rpm} rpm).`;
+    $('#pmCreator').disabled = !r.creator_mode;
+    $$('#cpuBoost option').forEach(o => o.disabled = +o.value > r.max_cpu_boost);
+    $('#cpuBoost').value = Math.min(S.cpu_boost, r.max_cpu_boost); $('#gpuBoost').value = S.gpu_boost;
+    $('#battRow').hidden = INFO.battery_care == null; $('#battCare').checked = !!INFO.battery_care;
+    $('#kbRow').hidden = INFO.kb == null; $('#kbBright').value = INFO.kb ?? 128;
+    $('#ovTitle').textContent = r.name.replace(/^Razer /, '');
+  }
+  syncFanUi();
+  await loadTweaks(false);
+  refreshVisible();
+
+  if (!S.first_run_done) {
+    await firstRun();
+    const auto = $('#frAuto')?.checked ?? true, tray = $('#frTray')?.checked ?? true;
+    try {
+      await ff.call('settings_set', { settings: { first_run_done: true, start_with_windows: auto, close_action: tray ? 'tray' : 'ask' } });
+      S.first_run_done = true; S.close_action = tray ? 'tray' : 'ask'; $('#sClose').value = S.close_action; $('#sAuto').checked = auto;
+    } catch (e) { toast(e.message); }
+  }
+})();
 </script>
 </body>
 </html>

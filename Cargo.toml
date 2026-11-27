@@ -1,8 +1,13 @@
 [package]
-name = "RazerController"
-version = "2.0.0"
+name = "FrameForge"
+version = "3.0.0"
 edition = "2021"
 authors = ["AMOx"]
+description = "FrameForge: gaming performance, debloat and laptop fan control for Windows"
+
+[[bin]]
+name = "FrameForge"
+path = "src/main.rs"
 
 [dependencies]
 tao = "0.30"
@@ -13,8 +18,23 @@ serde_json = "1"
 libloading = "0.8"
 winreg = "0.52"
 
+[dependencies.windows-sys]
+version = "0.59"
+features = [
+    "Win32_Foundation",
+    "Win32_Security",
+    "Win32_System_Threading",
+    "Win32_System_SystemInformation",
+    "Win32_System_Diagnostics_ToolHelp",
+    "Win32_System_Performance",
+    "Win32_System_Services",
+    "Win32_UI_WindowsAndMessaging",
+    "Win32_UI_Shell",
+]
+
 [profile.release]
 opt-level = 3
 lto = true
 codegen-units = 1
 strip = true
+panic = "unwind"
