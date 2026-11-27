@@ -1,0 +1,465 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1.0" />
+<title>Razer Controller — by AMOx</title>
+<style>
+  :root {
+    --emerald: #39ff5a;
+    --cyan: #28e5ff;
+    --amber: #ffb830;
+    --crimson: #ff3b5c;
+    --text: #eef6ff;
+    --muted: #8ea5bc;
+    --glass-border: rgba(255, 255, 255, 0.14);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; user-select: none; }
+  html, body {
+    width: 100%; height: 100%; overflow: hidden;
+    background: #05080d; color: var(--text);
+    font-family: 'Segoe UI Variable', 'Segoe UI', system-ui, sans-serif;
+  }
+  #liquidBg { position: fixed; inset: 0; width: 100vw; height: 100vh; z-index: 0; pointer-events: none; }
+  .shell {
+    position: relative; z-index: 2;
+    display: grid; grid-template-rows: auto auto auto 1fr 104px;
+    gap: 10px; height: 100vh; padding: 14px 18px;
+  }
+  .glass {
+    position: relative;
+    background: linear-gradient(135deg, rgba(255,255,255,0.085) 0%, rgba(12,19,29,0.52) 48%, rgba(255,255,255,0.035) 100%);
+    backdrop-filter: blur(26px) saturate(190%) contrast(1.06);
+    border: 1px solid var(--glass-border);
+    border-radius: 16px;
+    box-shadow: 0 14px 40px rgba(0,0,0,0.45), inset 0 1px 1px rgba(255,255,255,0.24);
+    overflow: hidden;
+    transition: transform 0.18s cubic-bezier(.2,.8,.2,1), border-color 0.25s ease;
+    transform-style: preserve-3d;
+  }
+  .glass::before {
+    content: ""; position: absolute; inset: 0; pointer-events: none;
+    background: radial-gradient(340px circle at var(--lx, 50%) var(--ly, 50%), rgba(120,255,190,0.15), rgba(40,229,255,0.05) 35%, transparent 70%);
+  }
+  .glass::after {
+    content: ""; position: absolute; top: 0; left: 8%; right: 8%; height: 1px;
+    background: linear-gradient(90deg, transparent, rgba(255,255,255,0.55), transparent);
+    pointer-events: none;
+  }
+  .glass:hover { border-color: rgba(57, 255, 90, 0.38); }
+
+  .header { display: flex; align-items: center; justify-content: space-between; padding: 8px 14px; }
+  .brand { display: flex; align-items: center; gap: 10px; }
+  .orb {
+    width: 12px; height: 12px; border-radius: 50%;
+    background: radial-gradient(circle at 30% 30%, #b8ffc2, var(--emerald));
+    box-shadow: 0 0 16px var(--emerald);
+  }
+  .title { font-size: 18px; font-weight: 800; letter-spacing: 1.1px; }
+  .pill {
+    font-size: 10.5px; font-weight: 700; padding: 4px 9px; border-radius: 999px;
+    background: rgba(57,255,90,0.14); border: 1px solid rgba(57,255,90,0.45); color: var(--emerald);
+  }
+  .pill-amox { background: rgba(255,255,255,0.09); border-color: rgba(255,255,255,0.28); color: #fff; }
+  .header-right { display: flex; align-items: center; gap: 10px; }
+
+  .notice {
+    display: flex; align-items: center; gap: 10px; padding: 9px 14px;
+    background: linear-gradient(120deg, rgba(255,184,48,0.16), rgba(35,22,8,0.58));
+    border-color: rgba(255,184,48,0.46); font-size: 12px; color: #ffebc2;
+  }
+  .notice strong { color: var(--amber); }
+
+  .telemetry-grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 10px; }
+  .stat-card { padding: 11px 14px; }
+  .stat-label { font-size: 10px; font-weight: 700; letter-spacing: 1px; color: var(--muted); text-transform: uppercase; }
+  .stat-val { font-size: 22px; font-weight: 800; margin: 2px 0; }
+  .stat-sub { font-size: 11px; color: var(--muted); line-height: 1.35; }
+  .c-green { color: var(--emerald); } .c-cyan { color: var(--cyan); } .c-amber { color: var(--amber); } .c-red { color: var(--crimson); }
+
+  .perf-grid { display: grid; grid-template-columns: 1.15fr 1fr; gap: 12px; min-height: 0; }
+  .card { padding: 15px; display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+  .card-head { display: flex; align-items: center; justify-content: space-between; }
+  .card-title { font-size: 13px; font-weight: 800; letter-spacing: 0.7px; }
+  .card-desc { font-size: 11.5px; color: var(--muted); line-height: 1.45; }
+
+  .turbine-stage {
+    position: relative; height: 170px; border-radius: 12px;
+    background: radial-gradient(circle at 50% 50%, rgba(57,255,90,0.09), rgba(4,8,14,0.72));
+    border: 1px solid rgba(255,255,255,0.10); overflow: hidden;
+  }
+  #fan3dCanvas { width: 100%; height: 100%; display: block; }
+  .turbine-badge {
+    position: absolute; bottom: 8px; left: 10px; right: 10px;
+    display: flex; justify-content: space-between; font-size: 10.5px; color: var(--muted); pointer-events: none;
+  }
+
+  input[type="range"] {
+    -webkit-appearance: none; width: 100%; height: 7px; border-radius: 999px;
+    background: linear-gradient(90deg, rgba(40,229,255,0.3), rgba(57,255,90,0.55));
+    outline: none; border: 1px solid rgba(255,255,255,0.16);
+  }
+  input[type="range"]::-webkit-slider-thumb {
+    -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%;
+    background: radial-gradient(circle at 35% 35%, #ffffff, var(--emerald));
+    box-shadow: 0 0 14px var(--emerald); cursor: pointer; border: 2px solid #061409;
+  }
+
+  .btn-row { display: grid; gap: 6px; }
+  .cols-5 { grid-template-columns: repeat(5, 1fr); }
+  .cols-2 { grid-template-columns: repeat(2, 1fr); }
+
+  button.btn {
+    padding: 8px 10px; border-radius: 9px; cursor: pointer;
+    font-size: 12px; font-weight: 700; border: 1px solid rgba(255,255,255,0.15);
+    background: rgba(255,255,255,0.07); color: var(--text); transition: all 0.16s ease;
+  }
+  button.btn:hover { background: rgba(255,255,255,0.14); border-color: rgba(57,255,90,0.55); transform: translateY(-1px); }
+  button.btn-primary {
+    background: linear-gradient(135deg, var(--emerald), #1fd97e); color: #041307;
+    border-color: rgba(255,255,255,0.45); box-shadow: 0 6px 20px rgba(57,255,90,0.28);
+  }
+  button.btn-danger {
+    background: linear-gradient(135deg, rgba(255,59,92,0.28), rgba(130,18,40,0.52));
+    border-color: rgba(255,59,92,0.55); color: #ffb3c0;
+  }
+
+  .toggle-box {
+    display: flex; align-items: flex-start; gap: 8px; padding: 8px 10px; border-radius: 10px;
+    background: rgba(6,10,16,0.45); border: 1px solid rgba(255,255,255,0.09);
+    font-size: 11.5px; color: var(--muted); cursor: pointer;
+  }
+  .toggle-box input { accent-color: var(--emerald); margin-top: 2px; }
+
+  .log-box { padding: 8px 12px; display: flex; flex-direction: column; }
+  .log-scroll { flex: 1; overflow-y: auto; margin-top: 4px; font-family: Consolas, monospace; font-size: 11px; color: #b7cde2; line-height: 1.4; }
+  .right-stack { display: flex; flex-direction: column; gap: 10px; min-height: 0; }
+</style>
+</head>
+<body>
+  <canvas id="liquidBg"></canvas>
+  <div class="shell">
+    <div class="glass header">
+      <div class="brand">
+        <div class="orb"></div>
+        <span class="title">RAZER CONTROLLER</span>
+        <span class="pill pill-amox">by AMOx</span>
+        <span class="pill">ZERO-RESOURCE TRAY • 3D LIQUID GLASS</span>
+      </div>
+      <div class="header-right">
+        <label style="display:flex;align-items:center;gap:6px;font-size:12px;cursor:pointer;">
+          <input type="checkbox" id="chkGameBoost" checked style="accent-color:#39ff5a;" />
+          Auto-Boost MW4/Warzone
+        </label>
+        <button class="btn" onclick="send({cmd:'trim_ram'})">Free RAM</button>
+      </div>
+    </div>
+
+    <div class="glass notice">
+      <span style="font-size:17px;">⚠</span>
+      <div>
+        <strong>CPU &amp; GPU POWER CONTROL:</strong> Set CPU &amp; GPU power to <strong>High / Boost inside Razer Synapse</strong> first.
+        Razer Controller preserves your Synapse power mode, unlocks <strong>independent Max Fan Speed (up to 5300 RPM)</strong>, and pauses all 3D graphics to <strong>0% GPU/CPU</strong> when closed to the System Tray!
+      </div>
+    </div>
+
+    <div class="telemetry-grid">
+      <div class="glass stat-card tilt">
+        <div class="stat-label">RTX 2070 Max-Q</div>
+        <div class="stat-val c-green" id="gpuTemp">-- °C</div>
+        <div class="stat-sub" id="gpuPower">Power: -- W / -- W</div>
+        <div class="stat-sub" id="gpuClocks">Core: -- MHz | Mem: -- MHz</div>
+      </div>
+      <div class="glass stat-card tilt">
+        <div class="stat-label">Intel i7-9750H &amp; RAM</div>
+        <div class="stat-val c-cyan" id="cpuFreq">-- MHz</div>
+        <div class="stat-sub" id="cpuLoad">CPU Load: --%</div>
+        <div class="stat-sub" id="ramText">RAM: -- / 16.0 GB</div>
+      </div>
+      <div class="glass stat-card tilt">
+        <div class="stat-label">Razer EC Fan &amp; Synapse</div>
+        <div class="stat-val" id="fanRpm">-- RPM</div>
+        <div class="stat-sub" id="fanMode">Fan Mode: --</div>
+        <div class="stat-sub c-green" id="synapseMode">Synapse: --</div>
+      </div>
+      <div class="glass stat-card tilt">
+        <div class="stat-label">NVIDIA FPS &amp; Timer</div>
+        <div class="stat-val c-amber" id="fpsCap">-- FPS</div>
+        <div class="stat-sub" id="timerState">1ms Timer: Default</div>
+        <div class="stat-sub c-green">Tray Mode: Close (X) → Tray</div>
+      </div>
+    </div>
+
+    <div class="perf-grid">
+      <div class="glass card">
+        <div class="card-head">
+          <span class="card-title c-green">1. 3D DIRECT EC FAN COMMANDER</span>
+          <span id="targetRpmLbl" style="font-weight:800;font-size:14px;">5300 RPM</span>
+        </div>
+        <div class="turbine-stage">
+          <canvas id="fan3dCanvas"></canvas>
+          <div class="turbine-badge">
+            <span>LIVE 3D TWIN-TURBINE • PAUSES AT 0% IN TRAY</span>
+            <span>Move cursor to tilt 3D rotor</span>
+          </div>
+        </div>
+        <input type="range" id="fanSlider" min="2500" max="5300" step="100" value="5300"
+               oninput="document.getElementById('targetRpmLbl').textContent = this.value + ' RPM'" />
+        <div class="btn-row cols-5">
+          <button class="btn" onclick="send({cmd:'set_fan_auto'})">AUTO</button>
+          <button class="btn" onclick="applyFanPreset(3500)">3500</button>
+          <button class="btn" onclick="applyFanPreset(4200)">4200</button>
+          <button class="btn" onclick="applyFanPreset(4800)">4800</button>
+          <button class="btn btn-primary" onclick="applyFanPreset(5300)">MAX 5300</button>
+        </div>
+        <button class="btn btn-primary" onclick="send({cmd:'set_fan_rpm', rpm: +document.getElementById('fanSlider').value})">
+          Apply Selected Fan RPM
+        </button>
+        <label class="toggle-box">
+          <input type="checkbox" id="chkWatchdog" checked />
+          <span><strong class="c-green">Anti-Synapse Fan Lock + 88°C Thermal Guard</strong> — Re-locks RPM if Synapse resets to Auto, and auto-boosts to 5300 RPM if GPU hits 88°C.</span>
+        </label>
+      </div>
+
+      <div class="right-stack">
+        <div class="glass card">
+          <div class="card-head">
+            <span class="card-title c-amber">2. FPS CAP &amp; UNCAP (NVIDIA DRIVER)</span>
+            <span id="targetFpsLbl" style="font-weight:800;font-size:14px;">143 FPS</span>
+          </div>
+          <input type="range" id="fpsSlider" min="30" max="300" step="1" value="143"
+                 oninput="document.getElementById('targetFpsLbl').textContent = this.value + ' FPS'" />
+          <div class="btn-row cols-5">
+            <button class="btn" onclick="applyFpsPreset(60)">60</button>
+            <button class="btn" onclick="applyFpsPreset(75)">75</button>
+            <button class="btn" onclick="applyFpsPreset(90)">90</button>
+            <button class="btn" onclick="applyFpsPreset(120)">120</button>
+            <button class="btn" onclick="applyFpsPreset(143)">143</button>
+          </div>
+          <div class="btn-row cols-2">
+            <button class="btn btn-primary" onclick="send({cmd:'set_fps_cap', fps: +document.getElementById('fpsSlider').value})">CAP FPS (Apply)</button>
+            <button class="btn" onclick="send({cmd:'set_fps_cap', fps: 0})">UNCAP FPS (Unlimited)</button>
+          </div>
+        </div>
+
+        <div class="glass card" style="flex:1;">
+          <div class="card-title c-cyan">3. MAXIMUM POWER — MW4 &amp; WARZONE SUITE</div>
+          <div class="card-desc">
+            • Verified NVAPI64 DRS: Prefer Max Performance, High-Perf Textures, Threaded Opt ON<br/>
+            • CPU Aggressive Turbo 100%, Idle 5%, Cores Unparked, PCIe ASPM OFF<br/>
+            • Kernel MMCSS Gaming Priority, HAGS, Game Mode &amp; 1.0 ms Frame-Pacing Timer
+          </div>
+          <div class="btn-row cols-2" style="margin-top:auto;">
+            <button class="btn btn-primary" onclick="send({cmd:'apply_max_power'})">⚡ ACTIVATE MAX POWER</button>
+            <button class="btn btn-danger" onclick="send({cmd:'restore_defaults'})">Restore Defaults</button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <div class="glass log-box">
+      <div class="stat-label">RAZER CONTROLLER KERNEL &amp; EC LOG — AMOx</div>
+      <div class="log-scroll" id="logBox"></div>
+    </div>
+  </div>
+
+<script>
+function send(o) { window.ipc && window.ipc.postMessage(JSON.stringify(o)); }
+
+let liveTemp = 58.0, liveRpm = 3200;
+let isPaused = false;
+let mouseX = 0.5, mouseY = 0.5;
+let shaderRaf = null, fanRaf = null;
+
+window.__setPaused = function(paused) {
+  isPaused = !!paused;
+  if (isPaused) {
+    if (shaderRaf) { cancelAnimationFrame(shaderRaf); shaderRaf = null; }
+    if (fanRaf) { cancelAnimationFrame(fanRaf); fanRaf = null; }
+  } else {
+    if (!shaderRaf && window.__startShader) window.__startShader();
+    if (!fanRaf && window.__startFan) window.__startFan();
+  }
+};
+document.addEventListener('visibilitychange', () => window.__setPaused(document.hidden));
+
+function logLine(msg) {
+  const box = document.getElementById('logBox');
+  const div = document.createElement('div');
+  div.textContent = `[${new Date().toTimeString().slice(0,8)}] ${msg}`;
+  box.appendChild(div);
+  box.scrollTop = box.scrollHeight;
+}
+
+window.__onRustEvent = function(type, data) {
+  if (type === 'log') logLine(data);
+  else if (type === 'telemetry') {
+    if (data.gpu) {
+      liveTemp = data.gpu.temp_c || 58;
+      const el = document.getElementById('gpuTemp');
+      el.textContent = `${data.gpu.temp_c.toFixed(0)} °C`;
+      el.className = 'stat-val ' + (liveTemp >= 82 ? 'c-red' : liveTemp >= 70 ? 'c-amber' : 'c-green');
+      document.getElementById('gpuPower').textContent = `Power: ${data.gpu.power_draw_w.toFixed(1)} W / ${data.gpu.power_limit_w.toFixed(0)} W (${data.gpu.pstate})`;
+      document.getElementById('gpuClocks').textContent = `Core: ${data.gpu.core_mhz} MHz | Mem: ${data.gpu.mem_mhz} MHz | Util: ${data.gpu.util_pct}%`;
+    }
+    if (data.sys) {
+      document.getElementById('cpuFreq').textContent = `${data.sys.cpu_freq_mhz} MHz`;
+      document.getElementById('cpuLoad').textContent = `CPU Load: ${data.sys.cpu_load_pct.toFixed(1)}%`;
+      document.getElementById('ramText').textContent = `RAM: ${data.sys.ram_used_gb.toFixed(1)} / ${data.sys.ram_total_gb.toFixed(1)} GB (${data.sys.ram_free_gb.toFixed(1)} GB free)`;
+      document.getElementById('timerState').textContent = data.sys.timer_1ms ? '1ms Timer: ACTIVE' : '1ms Timer: Default';
+    }
+    if (data.ec) {
+      liveRpm = data.ec.fan_rpm || (data.ec.is_manual_fan ? 4500 : 2800);
+      document.getElementById('fanRpm').textContent = data.ec.connected ? (data.ec.is_manual_fan ? `${data.ec.fan_rpm} RPM` : 'AUTO') : 'N/A';
+      document.getElementById('fanMode').textContent = data.ec.connected ? (data.ec.is_manual_fan ? 'Fan Mode: Manual (EC Lock)' : 'Fan Mode: Auto') : 'EC Not Detected';
+      document.getElementById('synapseMode').textContent = `Synapse: ${data.ec.power_mode_name}`;
+    }
+    document.getElementById('fpsCap').textContent = data.fps_limit <= 0 ? 'UNCAPPED' : `${data.fps_limit} FPS`;
+  }
+};
+
+function applyFanPreset(rpm) {
+  document.getElementById('fanSlider').value = rpm;
+  document.getElementById('targetRpmLbl').textContent = rpm + ' RPM';
+  send({cmd: 'set_fan_rpm', rpm});
+}
+function applyFpsPreset(fps) {
+  document.getElementById('fpsSlider').value = fps;
+  document.getElementById('targetFpsLbl').textContent = fps + ' FPS';
+  send({cmd: 'set_fps_cap', fps});
+}
+document.getElementById('chkWatchdog').addEventListener('change', e => send({cmd:'set_watchdog', enabled: e.target.checked}));
+document.getElementById('chkGameBoost').addEventListener('change', e => send({cmd:'set_game_booster', enabled: e.target.checked}));
+
+window.addEventListener('mousemove', e => {
+  if (isPaused) return;
+  mouseX = e.clientX / window.innerWidth;
+  mouseY = e.clientY / window.innerHeight;
+  document.querySelectorAll('.glass').forEach(el => {
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--lx', (e.clientX - r.left) + 'px');
+    el.style.setProperty('--ly', (e.clientY - r.top) + 'px');
+  });
+});
+
+document.querySelectorAll('.tilt').forEach(card => {
+  card.addEventListener('mousemove', e => {
+    const r = card.getBoundingClientRect();
+    const x = (e.clientX - r.left) / r.width - 0.5, y = (e.clientY - r.top) / r.height - 0.5;
+    card.style.transform = `perspective(700px) rotateX(${(-y*8).toFixed(2)}deg) rotateY(${(x*10).toFixed(2)}deg)`;
+  });
+  card.addEventListener('mouseleave', () => card.style.transform = 'perspective(700px) rotateX(0deg) rotateY(0deg)');
+});
+
+// Eco-throttled WebGL2 Liquid Glass Shader (30 FPS cap when visible, 0% when in tray)
+(function initShader() {
+  const canvas = document.getElementById('liquidBg');
+  const gl = canvas.getContext('webgl2', { powerPreference: 'low-power' }) || canvas.getContext('webgl');
+  if (!gl) return;
+  const vs = `attribute vec2 pos; void main(){ gl_Position=vec4(pos,0.0,1.0); }`;
+  const fs = `
+    precision mediump float;
+    uniform vec2 u_res; uniform float u_time; uniform vec2 u_mouse; uniform float u_heat;
+    float hash(vec2 p){ return fract(sin(dot(p,vec2(127.1,311.7)))*43758.5453); }
+    float noise(vec2 p){ vec2 i=floor(p), f=fract(p); f=f*f*(3.0-2.0*f);
+      return mix(mix(hash(i),hash(i+vec2(1,0)),f.x), mix(hash(i+vec2(0,1)),hash(i+vec2(1,1)),f.x), f.y); }
+    float fbm(vec2 p){ float v=0.0, a=0.5; mat2 rot=mat2(0.8,0.6,-0.6,0.8);
+      for(int i=0;i<4;i++){ v+=a*noise(p); p=rot*p*2.02; a*=0.5; } return v; }
+    void main(){
+      vec2 uv=gl_FragCoord.xy/u_res;
+      vec2 p=(gl_FragCoord.xy-0.5*u_res)/min(u_res.x,u_res.y);
+      vec2 m=(u_mouse-0.5)*1.4; float t=u_time*0.22;
+      vec2 q=vec2(fbm(p*2.0+vec2(t,-t*0.7)), fbm(p*2.0+vec2(-t*0.6,t*0.9)+4.2));
+      float dM=length(p-vec2(m.x,-m.y));
+      float rip=sin(dM*13.0-u_time*3.2)*exp(-dM*2.6)*0.12;
+      vec2 r=vec2(fbm(p*2.1+2.2*q+vec2(1.7,9.2)+rip), fbm(p*2.1+2.2*q+vec2(8.3,2.8)-rip));
+      float f=fbm(p*1.8+2.0*r);
+      vec3 cA=mix(vec3(0.04,0.92,0.36), vec3(1.0,0.40,0.12), u_heat);
+      vec3 cB=mix(vec3(0.06,0.68,0.95), vec3(0.95,0.12,0.35), u_heat);
+      vec3 col=mix(vec3(0.02,0.035,0.055), cB*0.35, smoothstep(0.2,0.78,f));
+      col=mix(col, cA*0.46, smoothstep(0.45,0.95,length(q)));
+      float caustic=pow(clamp(dot(q,r)*1.3,0.0,1.0),4.0);
+      col+=mix(cA,vec3(0.85,0.98,1.0),0.5)*caustic*0.5;
+      col+=cA*exp(-dM*3.4)*0.20;
+      col*=1.0-0.36*dot(uv-0.5,uv-0.5);
+      gl_FragColor=vec4(col,1.0);
+    }`;
+  function comp(t,s){ const sh=gl.createShader(t); gl.shaderSource(sh,s); gl.compileShader(sh); return sh; }
+  const prog=gl.createProgram(); gl.attachShader(prog,comp(gl.VERTEX_SHADER,vs)); gl.attachShader(prog,comp(gl.FRAGMENT_SHADER,fs)); gl.linkProgram(prog); gl.useProgram(prog);
+  const b=gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER,b); gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,-1,1,1,-1,1,1]),gl.STATIC_DRAW);
+  const loc=gl.getAttribLocation(prog,'pos'); gl.enableVertexAttribArray(loc); gl.vertexAttribPointer(loc,2,gl.FLOAT,false,0,0);
+  const uRes=gl.getUniformLocation(prog,'u_res'), uTime=gl.getUniformLocation(prog,'u_time'), uMouse=gl.getUniformLocation(prog,'u_mouse'), uHeat=gl.getUniformLocation(prog,'u_heat');
+  function resize(){ canvas.width=Math.floor(innerWidth*0.65); canvas.height=Math.floor(innerHeight*0.65); gl.viewport(0,0,canvas.width,canvas.height); }
+  addEventListener('resize', resize); resize();
+  let start=performance.now(), lastDraw=0, smoothHeat=0;
+  function frame(now){
+    if (isPaused) { shaderRaf = null; return; }
+    shaderRaf = requestAnimationFrame(frame);
+    if (now - lastDraw < 33) return; // 30 FPS eco-cap so GPU usage stays near 0%
+    lastDraw = now;
+    smoothHeat += (Math.max(0,Math.min(1,(liveTemp-62)/26)) - smoothHeat)*0.05;
+    gl.uniform2f(uRes, canvas.width, canvas.height);
+    gl.uniform1f(uTime, (now-start)*0.001);
+    gl.uniform2f(uMouse, mouseX, mouseY);
+    gl.uniform1f(uHeat, smoothHeat);
+    gl.drawArrays(gl.TRIANGLES, 0, 6);
+  }
+  window.__startShader = () => { if (!isPaused) shaderRaf = requestAnimationFrame(frame); };
+  window.__startShader();
+})();
+
+// Eco-throttled 3D Twin-Turbine Fan Engine (pauses at 0% in tray)
+(function init3DFan() {
+  const c = document.getElementById('fan3dCanvas'), ctx = c.getContext('2d');
+  let angle = 0, lastDraw = 0;
+  function proj(x,y,z,cx,cy,p,yw){
+    const cyw=Math.cos(yw), syw=Math.sin(yw), cp=Math.cos(p), sp=Math.sin(p);
+    const x1=x*cyw-z*syw, z1=x*syw+z*cyw, y2=y*cp-z1*sp, z2=y*sp+z1*cp, s=320/(320+z2);
+    return {x:cx+x1*s, y:cy+y2*s, s, z:z2};
+  }
+  function drawRotor(ox,cy,p,yw,ra){
+    const ring = liveTemp>=82?'#ff4d6d':liveTemp>=70?'#ffb830':'#39ff5a';
+    const polys=[];
+    for(let i=0;i<11;i++){
+      const a0=ra+(i/11)*Math.PI*2, a1=a0+0.34;
+      const pts=[
+        proj(ox+Math.cos(a0)*13,Math.sin(a0)*13,-5,c.width/2,cy,p,yw),
+        proj(ox+Math.cos(a0+0.14)*54,Math.sin(a0+0.14)*54,-11,c.width/2,cy,p,yw),
+        proj(ox+Math.cos(a1+0.14)*54,Math.sin(a1+0.14)*54,11,c.width/2,cy,p,yw),
+        proj(ox+Math.cos(a1)*13,Math.sin(a1)*13,5,c.width/2,cy,p,yw)
+      ];
+      polys.push({pts, z:(pts[0].z+pts[1].z+pts[2].z+pts[3].z)/4});
+    }
+    polys.sort((a,b)=>b.z-a.z);
+    ctx.beginPath();
+    for(let k=0;k<=36;k++){ const a=(k/36)*Math.PI*2, pt=proj(ox+Math.cos(a)*58,Math.sin(a)*58,0,c.width/2,cy,p,yw); k?ctx.lineTo(pt.x,pt.y):ctx.moveTo(pt.x,pt.y); }
+    ctx.strokeStyle=ring; ctx.lineWidth=2; ctx.stroke();
+    polys.forEach(({pts,z})=>{
+      const sh=Math.max(0.25,Math.min(1,0.72-z*0.012));
+      ctx.beginPath(); ctx.moveTo(pts[0].x,pts[0].y); ctx.lineTo(pts[1].x,pts[1].y); ctx.lineTo(pts[2].x,pts[2].y); ctx.lineTo(pts[3].x,pts[3].y); ctx.closePath();
+      ctx.fillStyle=`rgba(${Math.round(35*sh)},${Math.round(215*sh)},${Math.round(145*sh)},0.78)`; ctx.strokeStyle='rgba(220,255,235,0.42)'; ctx.lineWidth=0.8; ctx.fill(); ctx.stroke();
+    });
+    const hub=proj(ox,0,0,c.width/2,cy,p,yw);
+    ctx.beginPath(); ctx.arc(hub.x,hub.y,12*hub.s,0,Math.PI*2); ctx.fillStyle=ring; ctx.fill();
+  }
+  function loop(now){
+    if (isPaused) { fanRaf = null; return; }
+    fanRaf = requestAnimationFrame(loop);
+    if (now - lastDraw < 33) return;
+    lastDraw = now;
+    const r = c.getBoundingClientRect();
+    if (c.width !== Math.floor(r.width) || c.height !== Math.floor(r.height)) { c.width=Math.max(300,Math.floor(r.width)); c.height=Math.max(120,Math.floor(r.height)); }
+    ctx.clearRect(0,0,c.width,c.height);
+    angle += 0.08 + (liveRpm/5300)*0.36;
+    const p=(mouseY-0.5)*0.65, yw=(mouseX-0.5)*0.85, cy=c.height*0.48;
+    drawRotor(-92,cy,p,yw,angle); drawRotor(92,cy,p,yw,-angle*1.03);
+  }
+  window.__startFan = () => { if (!isPaused) fanRaf = requestAnimationFrame(loop); };
+  window.__startFan();
+})();
+
+logLine('Razer Controller v2.0 (by AMOx) ready. Closing window minimizes to System Tray at 0% GPU/CPU.');
+send({cmd: 'get_telemetry'});
+</script>
+</body>
+</html>

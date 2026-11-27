@@ -1,0 +1,5 @@
+/target
+/setup/target
+/dist/*.exe
+*_Setup.exe
+*.pdb
